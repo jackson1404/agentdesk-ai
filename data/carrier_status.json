@@ -1,0 +1,4 @@
+{
+  "ORD-1001": {"status": "delayed", "delay_reason": "Distribution center delay"},
+  "ORD-1004": {"status": "in_transit", "delay_reason": null}
+}
