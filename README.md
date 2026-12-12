@@ -1,12 +1,16 @@
 # AgentDesk AI — Agentic Customer Support & Workflow Automation
 
-A single evolving **Python AI application**, not six disconnected notebooks. Synthetic e-commerce records are used to demonstrate customer-support investigation, reliable tool execution, provider-independent LLM integration, and evaluation-driven engineering.
+**React + Vite (JavaScript) frontend · FastAPI (Python) backend · Synthetic e-commerce records**
 
-> **Status: Milestone 1 — prototype.** Deterministic shipment investigation and a mock-backed support draft are implemented. The six agentic patterns are future milestones, not completed features. No production customer systems are connected.
+One evolving, real-world-style AI engineering application that will integrate six architecture patterns as business features, rather than six unrelated notebooks.
 
-## Quick start
+> **Current status: Milestone 1 — shipment investigation prototype.** A deterministic read-only investigation, mock-backed support draft, API and React UI are implemented in this feature branch. The six agentic patterns are future milestones, not completed features. No real customer systems are connected.
 
-Requires Python 3.11+.
+## Local setup (two terminals)
+
+Requires Python 3.11+ and a recent Node.js version compatible with Vite (20.19+ or 22.12+).
+
+### Terminal A — Python API
 
 ```bash
 python -m venv .venv
@@ -14,45 +18,77 @@ python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m pytest -q
-python -m agentdesk.demo --order ORD-1001
-streamlit run streamlit_app.py
+uvicorn agentdesk.api:app --reload --port 8000
 ```
 
-Default `LLM_MODE=mock` uses no API keys and generates a **deterministic template, not real model inference**. To test a hosted model, copy `.env.example` to a private `.env` and configure credentials for an account and deployment you are authorized to use.
+API: http://127.0.0.1:8000/docs
 
-## Current feature: shipment investigation
+### Terminal B — React frontend
 
-- `ORD-1001`: order → carrier → verified distribution-centre delay
-- `ORD-1002`: order already explains the delay → **early return**
-- `ORD-1003`: order → warehouse → verified inventory delay
-- `ORD-1004`: order → carrier → no evidence → human review
-- `ORD-1005`: unknown order stage → human review
+```bash
+cd frontend
+npm install
+npm test
+npm run dev
+```
 
-Python selects the correct read-only lookup and never fabricates a delivery status when data is missing or a tool times out. A provider may turn verified evidence into a **draft**, never an independently verified business decision.
+Open http://localhost:5173. The Vite development proxy forwards `/api` to the local FastAPI server.
 
-## Six patterns within one business application
+### Mock mode and hosted providers
 
-| Pattern | Planned business feature | Progress |
+The default `LLM_MODE=mock` produces deterministic text, **not real AI inference**, and requires no API keys. Live providers are optional: copy `.env.example` to a private `.env` and configure credentials only for eligible, authorized accounts. Available modes: `mock`, `cloudflare`, `azure`, and `hybrid`. Model routing is task-based; no automatic paid fallback.
+
+**Never place Azure or Cloudflare secrets in Vite environment variables or JavaScript source code.** All provider calls stay on the Python backend.
+
+## Current workflow
+
+1. React submits customer text and synthetic order ID to `POST /api/investigate`.
+2. FastAPI validates request shape with Pydantic.
+3. Python reads synthetic order details and **returns early** if the order record explains the delay.
+4. Otherwise, Python selects carrier or warehouse lookup based on order stage.
+5. If evidence is missing or a tool times out, it returns a review-required result **without invoking the LLM**.
+6. If verified evidence exists, a shared model router supplies a mock response or requests an optional hosted-model draft.
+7. The frontend displays the response, investigation status, trace of tools used, and structured evidence.
+
+### Sample orders
+
+| Order | Outcome |
+| --- | --- |
+| ORD-1001 | Order → carrier → distribution-centre delay |
+| ORD-1002 | Order provides weather delay → early return |
+| ORD-1003 | Order → warehouse → inventory delay |
+| ORD-1004 | Carrier has no verified reason → human review |
+| ORD-1005 | Unsupported stage → human review |
+
+## Backend API
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/api/health` | GET | API and inference-mode health |
+| `/api/orders` | GET | Synthetic order choices |
+| `/api/investigate` | POST | Investigation and draft generation |
+
+Example request:
+
+```json
+{"order_id":"ORD-1001","question":"Where is my shipment?"}
+```
+
+## Six planned patterns, integrated into one application
+
+| Pattern | Business feature | Status |
 | --- | --- | --- |
 | Routing | Customer-intent dispatch | Planned |
-| Prompt Chaining | Ticket extraction → validation → draft | Planned |
-| Parallelization | Concurrent return-policy, evidence and risk checks | Planned |
-| Orchestrator–Workers | Multi-order incident investigation | Planned |
+| Prompt Chaining | Extract ticket → validate → draft | Planned |
+| Parallelization | Independent return-policy, evidence and risk checks | Planned |
+| Orchestrator–Workers | Dynamic multi-order incident investigation | Planned |
 | Evaluator–Optimizer | Bounded draft review and revision | Planned |
-| Autonomous Agent | Read-only, bounded LLM-guided shipment investigation | Planned |
+| Autonomous Agent | Safe, read-only, bounded LLM-guided shipment investigation | Planned |
 
-The deterministic shipment workflow is the baseline for comparing a future autonomous implementation.
+The deterministic shipment baseline will later be compared against the autonomous agent.
 
-## LLM design
+## Engineering evidence and security
 
-- Shared model client and deterministic task routing.
-- **Mock** by default, for reproducible tests without inference cost.
-- **Cloudflare Workers AI candidate** for lightweight classification, extraction, summarization and focused workers, only where account eligibility and access are authorized.
-- **Azure OpenAI** for complex reasoning, planning, evaluation and autonomous agent decisions, using an authorized deployment.
-- No automatic paid fallback. Validate outputs and enforce explicit budgets before live use.
+Tests use mock responses and synthetic data, so CI requires **no secrets**. The frontend runs unit tests and a production build; backend tests cover endpoint validation, correct lookup selection, early termination and unresolved cases.
 
-## Engineering and portfolio
-
-See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), and [security](SECURITY.md). Automated tests use only synthetic data and do not require network calls.
-
-**Do not commit API tokens, real customer records, internal company files, or screenshots exposing credentials.** This prototype is not a production customer-support system.
+See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), and [security](SECURITY.md). This prototype is not approved for production customer-support use; authentication, authorization, rate limiting and audit controls are future work.
