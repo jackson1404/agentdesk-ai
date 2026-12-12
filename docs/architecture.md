@@ -1,34 +1,38 @@
-# Architecture: AgentDesk AI (M1)
+# AgentDesk AI architecture — React/Vite and FastAPI
 
 ```mermaid
 flowchart TD
-  A[Streamlit customer UI] --> B[Shipment support service]
-  B --> C[Deterministic investigation]
-  C --> D[Order lookup]
-  D --> E{Verified reason?}
-  E -->|Yes| F[Verified evidence]
-  E -->|No, shipped| G[Carrier lookup]
-  E -->|No, processing| H[Warehouse lookup]
-  E -->|Unknown status| I[Human review]
-  G --> F
-  H --> F
-  F --> J{Sufficient evidence?}
-  J -->|No or timeout| I
-  J -->|Yes| K[ModelRouter]
-  K --> L[Mock or optional authorized LLM provider]
-  L --> M[Customer support draft]
+    UI[React + Vite JavaScript] -->|POST /api/investigate| API[FastAPI + Pydantic]
+    API --> Service[Support service]
+    Service --> Workflow[Deterministic shipment workflow]
+    Workflow --> Order[Order JSON lookup]
+    Order --> Decision{Verified reason known?}
+    Decision -->|Yes| Evidence[Verified evidence]
+    Decision -->|No: shipped| Carrier[Carrier JSON lookup]
+    Decision -->|No: processing| Warehouse[Warehouse JSON lookup]
+    Decision -->|No: unknown stage| Review[Needs human review]
+    Carrier --> Evidence
+    Warehouse --> Evidence
+    Evidence --> Gate{Reason verified?}
+    Gate -->|No or timeout| Review
+    Gate -->|Yes| Router[Shared model router]
+    Router --> Mock[Mock or optional authorized hosted model]
+    Mock --> Draft[Support draft]
+    Review --> UI
+    Draft --> UI
 ```
 
-M1 is **not** autonomous: Python chooses the next lookup. Future M6 adds a separate read-only autonomous shipment agent and compares it to this baseline.
+The current shipment workflow is **not autonomous**: Python selects the lookup. Model routing selects providers, **not customer intent handlers**. Future milestones add a separate customer-intent classifier, prompt chaining, parallel analyses, orchestrator–workers, evaluator–optimizer and bounded autonomous agents.
 
-## Separation of responsibilities
+## Security boundary
 
-- **Python workflow:** tool choice, early return, error handling and evidence validity.
-- **Tool layer:** read-only synthetic records; real customer authorization is not implemented.
-- **LLM layer:** grounded draft generation only; model routing based on task type.
-- **Pydantic:** coherent output contracts.
-- **Tests:** deterministic control flow and provider-failure behavior.
+The browser calls the FastAPI service at `/api`. Hosted LLM credentials are **server-side only**, and the Vite proxy is development-only. CORS is configured for known local origins. No real user identity, customer account or write-operation API is present; the app uses only synthetic data. Real deployment requires authentication, user-scoped authorization, abuse controls and a hosted backend.
 
-## Safety and external models
+## Responsibilities
 
-Hosted inference is optional. The default `mock` mode requires no token or account. Only use external providers where the account/deployment and service terms permit. Token material is never included in source code. Unknown facts trigger review rather than being invented by an LLM.
+- **React + JavaScript**: inputs, status presentation, tool trace, errors.
+- **FastAPI**: HTTP requests, Pydantic input validation, CORS.
+- **Python workflow**: domain rules, early return, timeout and evidence checks.
+- **Synthetic tools**: read-only JSON lookups.
+- **LLM providers/router**: optional draft generation using appropriate authorized inference accounts.
+- **Tests**: deterministic workflow, REST API and frontend utilities plus production build.
