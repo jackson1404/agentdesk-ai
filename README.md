@@ -1,94 +1,117 @@
 # AgentDesk AI — Agentic Customer Support & Workflow Automation
 
-**React + Vite (JavaScript) frontend · FastAPI (Python) backend · Synthetic e-commerce records**
+**Full-stack AI engineering portfolio prototype:** React + Vite **JavaScript** frontend, Python + FastAPI backend, Docker Compose and synthetic business records.
 
-One evolving, real-world-style AI engineering application that will integrate six architecture patterns as business features, rather than six unrelated notebooks.
+> **Implementation status: Milestone 1.** Deterministic shipment investigation, structured evidence, provider-independent LLM drafting, REST API, React UI and automated tests. **All six agentic patterns are planned; they are not yet implemented.** No actual customer or order systems are connected.
 
-> **Current status: Milestone 1 — shipment investigation prototype.** A deterministic read-only investigation, mock-backed support draft, API and React UI are implemented in this feature branch. The six agentic patterns are future milestones, not completed features. No real customer systems are connected.
+## Quick start with Docker (recommended)
 
-## Local setup (two terminals)
+Requires Docker Desktop with the Compose plugin. From the repository root:
 
-Requires Python 3.11+ and a recent Node.js version compatible with Vite (20.19+ or 22.12+).
+**Development (hot reload)**
 
-### Terminal A — Python API
-
-```bash
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m pytest -q
-uvicorn agentdesk.api:app --reload --port 8000
+```powershell
+docker compose -f compose.dev.yaml up --build -d
 ```
 
-API: http://127.0.0.1:8000/docs
+Open **http://localhost:5173** (React) or **http://localhost:8000/docs** (FastAPI Swagger).
 
-### Terminal B — React frontend
+**Production-style local stack (Nginx + API)**
 
-```bash
+Stop the development stack first:
+
+```powershell
+docker compose -f compose.dev.yaml down
+docker compose up --build -d
+```
+
+Open **http://localhost:8080**. In this mode, only the frontend port is published; Nginx forwards `/api/` requests to the private backend container.
+
+Read the full [Docker setup and troubleshooting guide](docs/docker.md).
+
+## Run without Docker
+
+Open two terminals:
+
+**Python API**
+
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pytest -q
+python -m uvicorn agentdesk.api:app --reload --port 8000
+```
+
+**React app** (from repository root)
+
+```powershell
 cd frontend
 npm install
-npm test
 npm run dev
 ```
 
-Open http://localhost:5173. The Vite development proxy forwards `/api` to the local FastAPI server.
+Open http://localhost:5173.
 
-### Mock mode and hosted providers
+## Project structure
 
-The default `LLM_MODE=mock` produces deterministic text, **not real AI inference**, and requires no API keys. Live providers are optional: copy `.env.example` to a private `.env` and configure credentials only for eligible, authorized accounts. Available modes: `mock`, `cloudflare`, `azure`, and `hybrid`. Model routing is task-based; no automatic paid fallback.
-
-**Never place Azure or Cloudflare secrets in Vite environment variables or JavaScript source code.** All provider calls stay on the Python backend.
-
-## Current workflow
-
-1. React submits customer text and synthetic order ID to `POST /api/investigate`.
-2. FastAPI validates request shape with Pydantic.
-3. Python reads synthetic order details and **returns early** if the order record explains the delay.
-4. Otherwise, Python selects carrier or warehouse lookup based on order stage.
-5. If evidence is missing or a tool times out, it returns a review-required result **without invoking the LLM**.
-6. If verified evidence exists, a shared model router supplies a mock response or requests an optional hosted-model draft.
-7. The frontend displays the response, investigation status, trace of tools used, and structured evidence.
-
-### Sample orders
-
-| Order | Outcome |
-| --- | --- |
-| ORD-1001 | Order → carrier → distribution-centre delay |
-| ORD-1002 | Order provides weather delay → early return |
-| ORD-1003 | Order → warehouse → inventory delay |
-| ORD-1004 | Carrier has no verified reason → human review |
-| ORD-1005 | Unsupported stage → human review |
-
-## Backend API
-
-| Endpoint | Method | Purpose |
-| --- | --- | --- |
-| `/api/health` | GET | API and inference-mode health |
-| `/api/orders` | GET | Synthetic order choices |
-| `/api/investigate` | POST | Investigation and draft generation |
-
-Example request:
-
-```json
-{"order_id":"ORD-1001","question":"Where is my shipment?"}
+```text
+agentdesk-ai/
+├── backend/
+│   ├── agentdesk/          # Reusable Python package: API, workflows, tools, LLM clients
+│   ├── data/               # Synthetic order, carrier and warehouse JSON
+│   ├── tests/              # Pytest
+│   ├── Dockerfile          # development + production stages
+│   ├── requirements.txt
+│   └── pyproject.toml
+├── frontend/
+│   ├── src/                # React .jsx and plain JavaScript
+│   ├── Dockerfile          # Vite dev + build + Nginx stages
+│   ├── nginx.conf          # Production-style /api reverse proxy
+│   └── vite.config.js      # Local Docker dev /api proxy
+├── compose.yaml            # Production-style local stack
+├── compose.dev.yaml        # Development stack with live reload
+├── docs/
+└── .github/workflows/      # Python, React and Docker CI
 ```
 
-## Six planned patterns, integrated into one application
+`backend` is the deployable Python service; **`agentdesk` remains its importable Python package**. `frontend` is standard and correctly spelled (not `frontned`). The two directories represent service boundaries; future AI agents can remain regular Python modules in `backend/agentdesk/` until independent deployment is justified.
 
-| Pattern | Business feature | Status |
+## Actual M1 workflow
+
+Browser → React → `POST /api/investigate` → FastAPI → support service → deterministic shipment investigation → synthetic order/carrier/warehouse lookup → verified evidence gate → optional provider-routed LLM draft → JSON response → React trace.
+
+| Synthetic order | Expected outcome |
+| --- | --- |
+| `ORD-1001` | Order → carrier → verified distribution-centre delay |
+| `ORD-1002` | Reason known from order → early return |
+| `ORD-1003` | Order → warehouse → verified inventory delay |
+| `ORD-1004` | No verified reason → human review |
+| `ORD-1005` | Unsupported stage → human review |
+
+On insufficient evidence or timeout, the backend **does not ask an LLM to invent an answer**. See [architecture](docs/architecture.md).
+
+## Real AI inference (optional, not yet acceptance-tested)
+
+Default: `LLM_MODE=mock`, **not a real LLM**. To enable an eligible, authorized provider locally, create a private root `.env` from `.env.example`, configure the provider's server-side credentials and choose the mode.
+
+- `azure`: sends the currently implemented response drafting task to an authorized Azure OpenAI deployment (paid usage may occur).
+- `cloudflare`: routes to configured Workers AI only if account eligibility and permission are confirmed.
+- `hybrid`: uses task-based routing; currently only `response_draft` is exercised, mapped to Cloudflare. Future agent planning/evaluation routes map to Azure.
+- `mock`: deterministic response, no cost or keys; used in automated tests.
+
+**Never put tokens in React source, Vite `VITE_*` variables or GitHub.** Live providers, generation reliability and quota handling require separate integration tests and operational controls.
+
+## Planned AI engineering milestones
+
+| Pattern | Feature | Status |
 | --- | --- | --- |
 | Routing | Customer-intent dispatch | Planned |
-| Prompt Chaining | Extract ticket → validate → draft | Planned |
-| Parallelization | Independent return-policy, evidence and risk checks | Planned |
-| Orchestrator–Workers | Dynamic multi-order incident investigation | Planned |
-| Evaluator–Optimizer | Bounded draft review and revision | Planned |
-| Autonomous Agent | Safe, read-only, bounded LLM-guided shipment investigation | Planned |
+| Prompt Chaining | Extract → validate → draft ticket | Planned |
+| Parallelization | Concurrent return checks | Planned |
+| Orchestrator–Workers | Multi-order incident analysis | Planned |
+| Evaluator–Optimizer | Bounded response review | Planned |
+| Autonomous Agent | Read-only bounded shipment tool use | Planned |
 
-The deterministic shipment baseline will later be compared against the autonomous agent.
-
-## Engineering evidence and security
-
-Tests use mock responses and synthetic data, so CI requires **no secrets**. The frontend runs unit tests and a production build; backend tests cover endpoint validation, correct lookup selection, early termination and unresolved cases.
-
-See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), and [security](SECURITY.md). This prototype is not approved for production customer-support use; authentication, authorization, rate limiting and audit controls are future work.
+See [roadmap](docs/roadmap.md) and [security](SECURITY.md). This is a portfolio prototype, **not a production customer support deployment**.

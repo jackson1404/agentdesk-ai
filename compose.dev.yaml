@@ -1,0 +1,47 @@
+name: agentdesk-ai
+services:
+  backend:
+    build:
+      context: ./backend
+      target: development
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LLM_MODE: ${LLM_MODE:-mock}
+    volumes:
+      - ./backend:/app
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ./frontend
+      target: development
+    environment:
+      BACKEND_PROXY_TARGET: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:5173"
+    networks:
+      - internal
+
+volumes:
+  frontend_node_modules:
+
+networks:
+  internal:
+    driver: bridge
