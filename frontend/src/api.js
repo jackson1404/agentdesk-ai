@@ -1,0 +1,37 @@
+/** Browser calls only our FastAPI server. No LLM credentials belong in Vite. */
+async function parseResponse(response) {
+  const contentType = response.headers.get('content-type') || ''
+  let body
+  if (contentType.includes('application/json')) {
+    body = await response.json()
+  } else {
+    body = { detail: await response.text() }
+  }
+  if (!response.ok) {
+    const message = typeof body?.detail === 'string'
+      ? body.detail
+      : 'The request failed. Check that the FastAPI server is running.'
+    throw new Error(message)
+  }
+  return body
+}
+
+export async function fetchOrders() {
+  const response = await fetch('/api/orders')
+  const body = await parseResponse(response)
+  return body.orders
+}
+
+export async function fetchHealth() {
+  const response = await fetch('/api/health')
+  return parseResponse(response)
+}
+
+export async function investigateShipment({ orderId, question }) {
+  const response = await fetch('/api/investigate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ order_id: orderId, question }),
+  })
+  return parseResponse(response)
+}

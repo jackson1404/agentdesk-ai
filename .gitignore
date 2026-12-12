@@ -9,4 +9,7 @@ __pycache__/
 htmlcov/
 .streamlit/secrets.toml
 .ipynb_checkpoints/
+node_modules/
+frontend/dist/
+frontend/.vite/
 .DS_Store
