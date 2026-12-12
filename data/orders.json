@@ -1,0 +1,7 @@
+{
+  "ORD-1001": {"order_id": "ORD-1001", "status": "shipped", "delay_reason": null},
+  "ORD-1002": {"order_id": "ORD-1002", "status": "shipped", "delay_reason": "Weather disruption"},
+  "ORD-1003": {"order_id": "ORD-1003", "status": "processing", "delay_reason": null},
+  "ORD-1004": {"order_id": "ORD-1004", "status": "shipped", "delay_reason": null},
+  "ORD-1005": {"order_id": "ORD-1005", "status": "delivered", "delay_reason": null}
+}
