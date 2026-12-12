@@ -1,9 +1,10 @@
-name: Python tests
+name: Tests and frontend build
 on:
   push:
   pull_request:
 jobs:
-  tests:
+  backend:
+    name: Python API and workflow tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,5 +14,24 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Run unit tests (no API keys)
+      - name: Run unit and API tests (mock mode only)
+        env:
+          LLM_MODE: mock
         run: python -m pytest -q
+  frontend:
+    name: React JS tests and Vite build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test frontend utilities
+        run: npm test
+      - name: Build production assets
+        run: npm run build
