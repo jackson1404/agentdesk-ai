@@ -67,6 +67,7 @@ a { color: inherit; }
 .connection { color: #a64b4b; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .connection.connected { color: #128569; }
 .environment-label { font-size: 10px; font-weight: 800; letter-spacing: .5px; border: 1px solid #e1e8f2; color: #64758f; border-radius: 6px; padding: 7px 10px; text-transform: uppercase; white-space: nowrap; }
+.mobile-new-chat { display: none; border: 1px solid #dce6f3; padding: 8px 10px; border-radius: 8px; background: #f7faff; color: #4266a4; font-size: 11px; font-weight: 800; }
 .inspector-toggle {
   border: 1px solid #dce6f3; padding: 8px 11px; border-radius: 8px;
   background: #f7faff; color: #4266a4; font-size: 11px; font-weight: 800; white-space: nowrap;
@@ -199,6 +200,7 @@ h1 em { font-style: normal; color: #5776dd; }
   .sidebar > * { display: none; }
   .topbar { min-height: 58px; padding: 0 12px; }
   .topbar-right { gap: 7px; }
+  .mobile-new-chat { display: inline-block; }
   .environment-label { display: none; }
   .inspector { position: fixed; z-index: 5; right: 0; top: 58px; bottom: 0; width: min(100vw, 390px); box-shadow: -12px 0 28px #14233a22; }
   .chat-heading { padding: 20px 17px 16px; }

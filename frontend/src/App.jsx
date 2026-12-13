@@ -30,7 +30,7 @@ export default function App() {
   const [messages, setMessages] = useState([WELCOME])
   const [text, setText] = useState('')
   const [activeRun, setActiveRun] = useState(null)
-  const [inspectorOpen, setInspectorOpen] = useState(true)
+  const [inspectorOpen, setInspectorOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth > 760)
   const [contextOrderId, setContextOrderId] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -80,7 +80,7 @@ export default function App() {
       ])
       if (data.order_id) setContextOrderId(data.order_id)
       setActiveRun(data)
-      setInspectorOpen(true)
+      // Mobile does not force-open an overlay after each message.
     } catch (failure) {
       setError(failure.message)
       setMessages(previous => [
@@ -123,6 +123,7 @@ export default function App() {
         <header className="topbar">
           <div className="breadcrumb">Workspace <span>/</span> AI Chat</div>
           <div className="topbar-right">
+            <button className="mobile-new-chat" onClick={newChat} disabled={loading} aria-label="New conversation">+ New</button>
             <span className={'connection' + (health ? ' connected' : '')}>{health ? '● API connected' : '○ API offline'}</span>
             <span className="environment-label">{health?.inference_mode ?? 'unknown'} inference</span>
             <button className="inspector-toggle" onClick={() => setInspectorOpen(v => !v)} aria-expanded={inspectorOpen} aria-controls="run-inspector">
