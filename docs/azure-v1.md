@@ -29,7 +29,8 @@ docker compose -f compose.dev.yaml up -d --force-recreate
 To test the **integrated application** (not just the standalone connection script), send a synthetic order inquiry:
 
 ```powershell
-curl.exe -X POST "http://localhost:8000/api/investigate" -H "Content-Type: application/json" -d "{\\"order_id\\":\\"ORD-1001\\",\\"question\\":\\"Why is my order delayed?\\"}"
+$body = @{ order_id = "ORD-1001"; question = "Why is my order delayed?" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/investigate" -ContentType "application/json" -Body $body
 ```
 
 Or select `ORD-1001` in the React UI at http://localhost:5173. The API should return `model_route: "azure"` and `is_ai_draft: true` when the verified evidence is used to generate an LLM draft. If the inference provider fails, the support service returns a grounded deterministic response with `status: "model_unavailable"`, rather than inventing new shipment facts.
