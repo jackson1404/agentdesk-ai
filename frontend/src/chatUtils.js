@@ -1,0 +1,27 @@
+export const CHAT_STATUS = {
+  draft_ready: { label: 'Response ready', tone: 'success' },
+  needs_clarification: { label: 'Clarification needed', tone: 'warning' },
+  needs_review: { label: 'Review required', tone: 'warning' },
+  timeout_error: { label: 'Tool timeout', tone: 'warning' },
+  model_unavailable: { label: 'Model unavailable', tone: 'warning' },
+  not_implemented: { label: 'Coming later', tone: 'neutral' },
+}
+
+export function getChatStatusInfo(status) {
+  return CHAT_STATUS[status] || { label: 'Unknown', tone: 'neutral' }
+}
+
+export function getStageLabel(stage) {
+  const names = {
+    request_validation: 'Request validation',
+    intent_classification: 'Intent classification',
+    entity_validation: 'Entity validation',
+    workflow_dispatch: 'Python workflow dispatch',
+    order_lookup: 'Order lookup',
+    carrier_lookup: 'Carrier lookup',
+    warehouse_lookup: 'Warehouse lookup',
+    lookup_timeout: 'Business tool timeout',
+    response_draft: 'Response draft',
+  }
+  return names[stage] || stage.replaceAll('_', ' ')
+}

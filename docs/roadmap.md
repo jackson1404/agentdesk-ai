@@ -1,13 +1,16 @@
-# Product roadmap (not completed work)
+# AgentDesk AI — product roadmap
 
-| Milestone | User-facing feature | Pattern demonstrated | Done when |
+The existing shipment investigation and Docker services are the completed **technical foundation**. The customer-facing product begins with a **unified chat**, not one page per agent pattern.
+
+| Milestone | User-facing experience | Engineering pattern | Status |
 |---|---|---|---|
-| M1 | React shipment enquiry over FastAPI | Deterministic conditional routing + optional LLM draft | API tests, frontend build, lookup and timeout tests pass |
-| M2 | Customer intent + support ticket | Routing + Prompt Chaining | Unknown intent clarifies; invalid fields block drafting |
-| M3 | Return eligibility | Parallelization (sectioning) | Structured aggregation, selective retry, timeout requires review |
-| M4 | Multi-order incident investigation | Orchestrator–Workers | Bounded dynamic plan, concurrent workers, partial failures exposed |
-| M5 | Response assurance | Evaluator–Optimizer | Developer-owned rubric, one rewrite, review after repeated failure |
-| M6 | Complex shipment agent | Autonomous Agent | Read-only tools, max steps, no invented status, HITL |
-| M7 | Portfolio hardening | Evaluation and production engineering | Real-model evaluation, observability, latency and cost tracking, safe demo |
+| Foundation | Shipment investigation with synthetic tools, React/FastAPI and Docker | Deterministic workflow | Implemented |
+| M1 | Unified Chat + Run Inspector; classify intents and route shipment cases | Routing, validated JSON and task-based LLM selection | Implemented in this milestone |
+| M2 | Create structured support tickets through chat | Prompt Chaining (extract → validate → draft) | Planned |
+| M3 | Assess return eligibility through chat | Parallelization (multiple independent checks) | Planned |
+| M4 | Investigate multi-order incidents | Orchestrator–Workers and aggregation | Planned |
+| M5 | Evaluate and revise drafts | Evaluator–Optimizer with bounded iterations | Planned |
+| M6 | Investigate complex shipments dynamically | Bounded autonomous tool selection + HITL | Planned |
+| M7 | Production engineering and portfolio evaluation | Persistent history, robust evaluations, observability, budgets | Planned |
 
-The React + FastAPI architecture is the target stack. The app remains a synthetic-data portfolio prototype. Do not claim future workflows are implemented until the corresponding code and tests exist.
+**M1 limits:** Mock mode is deterministic rules, **not AI inference**. In hybrid mode, real Cloudflare inference is used for classification and drafting when the account is eligible and credentials are configured. Azure orchestration is mapped but not executed. The UI's conversation exists only in React memory; no approval queue or persisted tickets exist. Verify real-provider performance separately.

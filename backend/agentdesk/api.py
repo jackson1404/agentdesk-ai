@@ -10,6 +10,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from agentdesk.chat.schemas import ChatRequest, ChatResponse
+from agentdesk.chat.service import answer_chat
 from agentdesk.llm.router import ModelRouter
 from agentdesk.schemas import ShipmentAnswer
 from agentdesk.services.support import answer_shipment
@@ -20,7 +22,7 @@ load_dotenv()
 app = FastAPI(
     title="AgentDesk AI API",
     description="Read-only, synthetic-data customer-support investigation demo",
-    version="0.2.0",
+    version="0.3.0",
 )
 allowed_origins = [
     origin.strip()
@@ -68,3 +70,9 @@ def investigate(request: InvestigationRequest) -> ShipmentAnswer:
         tools=tools,
         router=ModelRouter(),
     )
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+def chat(request: ChatRequest) -> ChatResponse:
+    """Unified chat: classify intent, validate routing and return a trace."""
+    return answer_chat(request, tools=tools, router=ModelRouter())

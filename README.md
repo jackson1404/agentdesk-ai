@@ -1,119 +1,105 @@
-# AgentDesk AI — Agentic Customer Support & Workflow Automation
+# AgentDesk AI — Unified AI Customer Support & Workflow Lab
 
-**Full-stack AI engineering portfolio prototype:** React + Vite **JavaScript** frontend, Python + FastAPI backend, Docker Compose and synthetic business records.
+**React + Vite (JavaScript), Python/FastAPI, Docker Compose, structured intent routing and synthetic business tools.**
 
-> **Implementation status: Milestone 1.** Deterministic shipment investigation, structured evidence, provider-independent LLM drafting, REST API, React UI and automated tests. **All six agentic patterns are planned; they are not yet implemented.** No actual customer or order systems are connected.
+> **Product Milestone 1: Unified Chat + Intent Routing.** The chat UI, strict intent classification contract, deterministic workflow dispatch, shipment investigation and Run Inspector are implemented. Other workflows are roadmap items, not active agents.
 
-## Quick start with Docker (recommended)
+## Quick start: Docker
 
-Requires Docker Desktop with the Compose plugin. From the repository root:
-
-**Development (hot reload)**
+From the repository root, with Docker Desktop running:
 
 ```powershell
 docker compose -f compose.dev.yaml up --build -d
 ```
 
-Open **http://localhost:5173** (React) or **http://localhost:8000/docs** (FastAPI Swagger).
+- Chat: **http://localhost:5173**
+- FastAPI docs: **http://localhost:8000/docs**
+- API health: **http://localhost:8000/api/health**
 
-**Production-style local stack (Nginx + API)**
+Test end-to-end in **mock mode** (default) with:
 
-Stop the development stack first:
+- `Why is my order ORD-1001 delayed?` → shipment, order and carrier lookup, deterministic draft.
+- `Where is my package?` → clarification (order ID missing), no business tool calls.
+- `Please create a support ticket` → classified correctly, but the feature is not implemented yet.
+- `Can I return ORD-1003?` → classified correctly, but no return or refund action is performed.
+- `Why is ORD-1004 delayed?` → no verified reason, `needs_review` status only (no human-review queue).
 
-```powershell
-docker compose -f compose.dev.yaml down
-docker compose up --build -d
+See [Milestone 1 architecture and test guide](docs/milestone-1-chat.md).
+
+**Production-style local run:** stop dev with `docker compose -f compose.dev.yaml down`, then run `docker compose up --build -d` and open http://localhost:8080. Nginx serves React and proxies `/api` to the internal FastAPI container. See [Docker documentation](docs/docker.md).
+
+## Model modes
+
+In a private, root-level `.env` (never commit credentials):
+
+```dotenv
+LLM_MODE=mock
 ```
 
-Open **http://localhost:8080**. In this mode, only the frontend port is published; Nginx forwards `/api/` requests to the private backend container.
+- `mock`: deterministic **rule-based** intent classification and draft template, with **no AI inference**. Used in tests.
+- `hybrid`: Cloudflare Workers AI for **intent classification and response drafting**. The configured Azure OpenAI provider is reserved for future complex tasks (orchestration/evaluation), which are **not yet invoked**. Only use Cloudflare with an eligible, authorized account.
+- `azure`: routes **both currently active tasks** to the configured authorized Azure deployment. May incur paid usage.
+- `cloudflare`: routes both tasks to Cloudflare.
 
-Read the full [Docker setup and troubleshooting guide](docs/docker.md).
+The verified Azure v1 adapter reads `OPENAI_BASE_URL`, `OPENAI_MODEL_NAME`, and `OPENAI_API_KEY` from the backend environment. Cloudflare uses `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_MODEL`. Keep credentials out of frontend files and Git history. Live Cloudflare integration still needs account-authorized acceptance testing. A provider failure does **not** silently escalate to Azure.
 
-## Run without Docker
+## What the app does
 
-Open two terminals:
-
-**Python API**
-
-```powershell
-cd backend
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m pytest -q
-python -m uvicorn agentdesk.api:app --reload --port 8000
+```text
+React Chat
+   -> POST /api/chat (validated JSON)
+   -> Intent classifier: Python rules in mock mode, hosted LLM otherwise
+   -> Strict Pydantic classification validation
+   -> Python dispatcher
+      -> shipment_investigation: existing deterministic shipment lookup
+      -> support_ticket/return_request: unavailable (no side effects)
+      -> general/unknown: information or clarification
+   -> Verified evidence gate (shipment only)
+   -> ModelRouter for response_draft (if evidence sufficient)
+   -> Structured chat response + execution trace
+   -> Chat + Run Inspector
 ```
 
-**React app** (from repository root)
+All data is synthetic. `review_required` is **a status flag, not a real human-approval queue**.
 
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open http://localhost:5173.
+The frontend keeps an ephemeral conversation and an optional last synthetic order ID **in memory within the current browser tab only**. There is no database, durable conversation storage or authenticated user context. Only one order is handled per request.
 
 ## Project structure
 
 ```text
 agentdesk-ai/
 ├── backend/
-│   ├── agentdesk/          # Reusable Python package: API, workflows, tools, LLM clients
-│   ├── data/               # Synthetic order, carrier and warehouse JSON
-│   ├── tests/              # Pytest
-│   ├── Dockerfile          # development + production stages
-│   ├── requirements.txt
-│   └── pyproject.toml
+│   ├── agentdesk/
+│   │   ├── api.py                   # /api/chat, /api/investigate, /api/health
+│   │   ├── chat/
+│   │   │   ├── schemas.py           # Chat and classifier contracts
+│   │   │   ├── intent.py            # Intent classifier and mock rules
+│   │   │   └── service.py           # Validated dispatch and trace
+│   │   ├── llm/                     # ModelRouter, Azure, Cloudflare, mock
+│   │   ├── services/                # Existing shipment and support logic
+│   │   └── tools/                   # Synthetic read-only business data
+│   ├── data/                        # Orders, carriers and warehouses
+│   ├── tests/
+│   └── Dockerfile
 ├── frontend/
-│   ├── src/                # React .jsx and plain JavaScript
-│   ├── Dockerfile          # Vite dev + build + Nginx stages
-│   ├── nginx.conf          # Production-style /api reverse proxy
-│   └── vite.config.js      # Local Docker dev /api proxy
-├── compose.yaml            # Production-style local stack
-├── compose.dev.yaml        # Development stack with live reload
-├── docs/
-└── .github/workflows/      # Python, React and Docker CI
+│   ├── src/
+│   │   ├── App.jsx                  # Unified Chat
+│   │   └── features/                # ChatMessage, RunInspector
+│   └── Dockerfile
+├── compose.dev.yaml
+├── compose.yaml
+└── docs/
 ```
 
-`backend` is the deployable Python service; **`agentdesk` remains its importable Python package**. `frontend` is standard and correctly spelled (not `frontned`). The two directories represent service boundaries; future AI agents can remain regular Python modules in `backend/agentdesk/` until independent deployment is justified.
+Existing `POST /api/investigate` remains for compatibility, but the primary interface now calls `POST /api/chat`.
 
-## Actual M1 workflow
+## Test safely
 
-Browser → React → `POST /api/investigate` → FastAPI → support service → deterministic shipment investigation → synthetic order/carrier/warehouse lookup → verified evidence gate → optional provider-routed LLM draft → JSON response → React trace.
+```powershell
+docker compose -f compose.dev.yaml exec backend python -m pytest -q
+docker compose -f compose.dev.yaml exec frontend npm test
+```
 
-| Synthetic order | Expected outcome |
-| --- | --- |
-| `ORD-1001` | Order → carrier → verified distribution-centre delay |
-| `ORD-1002` | Reason known from order → early return |
-| `ORD-1003` | Order → warehouse → verified inventory delay |
-| `ORD-1004` | No verified reason → human review |
-| `ORD-1005` | Unsupported stage → human review |
+CI also builds the Vite frontend and both Docker images. Tests use fake or mock model providers and **never spend real-model quota**.
 
-On insufficient evidence or timeout, the backend **does not ask an LLM to invent an answer**. See [architecture](docs/architecture.md).
-
-## Real AI inference (optional, not yet acceptance-tested)
-
-Default: `LLM_MODE=mock`, **not a real LLM**. To enable an eligible, authorized provider locally, create a private root `.env` from `.env.example`, configure the provider's server-side credentials and choose the mode.
-
-- `azure`: sends the currently implemented response drafting task to an authorized Azure OpenAI deployment (paid usage may occur).
-- `cloudflare`: routes to configured Workers AI only if account eligibility and permission are confirmed.
-- `hybrid`: uses task-based routing; currently only `response_draft` is exercised, mapped to Cloudflare. Future agent planning/evaluation routes map to Azure.
-- `mock`: deterministic response, no cost or keys; used in automated tests.
-
-The Azure OpenAI v1 provider reads `OPENAI_BASE_URL`, `OPENAI_MODEL_NAME`, and `OPENAI_API_KEY` from the private root `.env`. The adapter uses the Responses API. See [Azure OpenAI v1 setup](docs/azure-v1.md) for the validated configuration and Docker commands.
-
-**Never put tokens in React source, Vite `VITE_*` variables or GitHub.** Live providers, generation reliability and quota handling require separate integration tests and operational controls.
-
-## Planned AI engineering milestones
-
-| Pattern | Feature | Status |
-| --- | --- | --- |
-| Routing | Customer-intent dispatch | Planned |
-| Prompt Chaining | Extract → validate → draft ticket | Planned |
-| Parallelization | Concurrent return checks | Planned |
-| Orchestrator–Workers | Multi-order incident analysis | Planned |
-| Evaluator–Optimizer | Bounded response review | Planned |
-| Autonomous Agent | Read-only bounded shipment tool use | Planned |
-
-See [roadmap](docs/roadmap.md) and [security](SECURITY.md). This is a portfolio prototype, **not a production customer support deployment**.
+**Not production hardened:** the demo has no user authentication, rate limiting, external customer integration, real human review or persisted history. See [security](SECURITY.md) and [roadmap](docs/roadmap.md).

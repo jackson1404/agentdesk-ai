@@ -1,177 +1,195 @@
-import { useEffect, useState } from 'react'
-import { fetchHealth, fetchOrders, investigateShipment } from './api'
-import { buildInquiry, describeTool, getStatusInfo } from './utils'
+import { useEffect, useRef, useState } from 'react'
+import { fetchHealth, sendChat } from './api'
+import { ChatMessage } from './features/chat/ChatMessage'
+import { RunInspector } from './features/execution/RunInspector'
 
-const QUICK_PROMPTS = [
-  'Why has my order not arrived?',
-  'Please investigate my shipment delay.',
-  'Can you verify what is causing the delay?',
+const PROMPTS = [
+  { icon: '📦', title: 'Track an order', text: 'Why is my order ORD-1001 delayed?' },
+  { icon: '🔎', title: 'Missing information', text: 'Where is my package?' },
+  { icon: '🎫', title: 'Support request', text: 'Please create a support ticket for me.' },
+  { icon: '↩', title: 'Return request', text: 'Can I return my order ORD-1003?' },
 ]
 
-function BrandMark() {
-  return <div className="brand-mark" aria-hidden="true"><span>A</span><span className="brand-dot" /></div>
+const WELCOME = {
+  id: 'welcome',
+  role: 'assistant',
+  content: "Welcome to AgentDesk AI. Ask me about a synthetic order such as ORD-1001. I can investigate shipments and show you exactly how the workflow reached its result.",
 }
 
-function ToolTrace({ evidence }) {
+function Brand() {
   return (
-    <section className="trace-card" aria-label="Investigation evidence">
-      <div className="card-heading">
-        <div>
-          <span className="eyebrow">Execution observability</span>
-          <h3>Tool execution trace</h3>
-        </div>
-        <span className="trace-count">{evidence.tool_trace.length} events</span>
-      </div>
-      <div className="trace-line">
-        {evidence.tool_trace.length > 0 ? evidence.tool_trace.map((tool, index) => (
-          <div className="trace-step" key={index}>
-            <span className={'trace-index' + (tool === 'lookup_timeout' ? ' trace-error' : '')}>
-              {tool === 'lookup_timeout' ? '!' : index + 1}
-            </span>
-            <span>{describeTool(tool)}</span>
-          </div>
-        )) : <p>No tools were called.</p>}
-      </div>
-      <div className="evidence-grid">
-        <div><span>Source</span><strong>{evidence.source ?? 'Not verified'}</strong></div>
-        <div><span>Review</span><strong>{evidence.review_required ? 'Required' : 'Not required'}</strong></div>
-        <div><span>Reason code</span><strong>{evidence.reason_code ?? 'None'}</strong></div>
-      </div>
-      {evidence.delay_reason && <div className="evidence-reason"><span>Verified delay reason</span><strong>{evidence.delay_reason}</strong></div>}
-      <details className="json-details">
-        <summary>View raw structured evidence</summary>
-        <pre>{JSON.stringify(evidence, null, 2)}</pre>
-      </details>
-    </section>
+    <div className="brand">
+      <div className="brand-mark" aria-hidden="true">A<span className="brand-dot" /></div>
+      <div><strong>AgentDesk <span>AI</span></strong><small>Agentic support workspace</small></div>
+    </div>
   )
 }
 
 export default function App() {
-  const [orders, setOrders] = useState([])
-  const [orderId, setOrderId] = useState('')
-  const [question, setQuestion] = useState(QUICK_PROMPTS[0])
   const [health, setHealth] = useState(null)
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
+  const [messages, setMessages] = useState([WELCOME])
+  const [text, setText] = useState('')
+  const [activeRun, setActiveRun] = useState(null)
+  const [inspectorOpen, setInspectorOpen] = useState(true)
+  const [contextOrderId, setContextOrderId] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const bottomRef = useRef(null)
 
   useEffect(() => {
-    let active = true
-    Promise.all([fetchOrders(), fetchHealth()])
-      .then(([items, status]) => {
-        if (!active) return
-        setOrders(items)
-        setOrderId(items[0]?.order_id ?? '')
-        setHealth(status)
-      })
-      .catch((failure) => {
-        if (active) setError('Cannot connect to FastAPI. Start the Python backend on port 8000. ' + failure.message)
-      })
-    return () => { active = false }
+    let mounted = true
+    fetchHealth().then(status => {
+      if (mounted) setHealth(status)
+    }).catch(() => {
+      if (mounted) setHealth(null)
+    })
+    return () => { mounted = false }
   }, [])
 
-  async function submit(event) {
-    event.preventDefault()
-    if (!orderId || !question.trim() || loading) return
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages, loading])
+
+  function newChat() {
+    if (loading) return
+    setMessages([WELCOME])
+    setContextOrderId(null)
+    setActiveRun(null)
     setError('')
-    setResult(null)
+    setText('')
+  }
+
+  async function send(event, suppliedMessage) {
+    event?.preventDefault()
+    const message = (suppliedMessage ?? text).trim()
+    if (!message || loading) return
+
+    setMessages(previous => [
+      ...previous,
+      { id: 'user-' + Date.now(), role: 'user', content: message },
+    ])
+    setText('')
+    setError('')
     setLoading(true)
+
     try {
-      setResult(await investigateShipment(buildInquiry(orderId, question)))
+      const data = await sendChat(message, contextOrderId)
+      setMessages(previous => [
+        ...previous,
+        { id: data.request_id, role: 'assistant', content: data.answer, run: data },
+      ])
+      if (data.order_id) setContextOrderId(data.order_id)
+      setActiveRun(data)
+      setInspectorOpen(true)
     } catch (failure) {
       setError(failure.message)
+      setMessages(previous => [
+        ...previous,
+        { id: 'error-' + Date.now(), role: 'assistant', content: 'The request could not be completed. Please check the API connection and try again.', error: true },
+      ])
     } finally {
       setLoading(false)
     }
   }
 
-  const statusInfo = result ? getStatusInfo(result.status) : null
+  function handleComposerKeys(event) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      send(event)
+    }
+  }
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand"><BrandMark /><div><strong>AgentDesk <span>AI</span></strong><small>Support intelligence</small></div></div>
+        <Brand />
+        <div className="sidebar-actions">
+          <button className="new-chat-button" onClick={newChat} disabled={loading}>+ New conversation</button>
+        </div>
         <p className="sidebar-label">WORKSPACE</p>
-        <div className="nav-active"><span className="nav-symbol">◈</span> Shipment investigation</div>
-        <p className="sidebar-label section-space">COMING NEXT</p>
-        <div className="nav-muted"><span className="nav-symbol">◎</span> Intent routing <span className="soon">Soon</span></div>
-        <div className="nav-muted"><span className="nav-symbol">▤</span> Ticket processing <span className="soon">Soon</span></div>
-        <div className="nav-muted"><span className="nav-symbol">◫</span> Return assessment <span className="soon">Soon</span></div>
+        <div className="nav-active">◈ <span>AI Chat</span></div>
+        <div className="sidebar-info">
+          <div className="side-icon">◇</div>
+          <strong>One chat. Multiple workflows.</strong>
+          <p>Intent routing selects the available business workflow. The inspector shows what actually ran.</p>
+        </div>
         <div className="sidebar-bottom">
-          <div className="side-note"><strong>Milestone 1</strong><span>Deterministic investigation with model-backed response drafting.</span></div>
+          <div className="side-note"><strong>Demo environment</strong><span>Synthetic orders · Read-only tools · No real customer records</span></div>
           <a href="https://github.com/jackson1404/agentdesk-ai" target="_blank" rel="noreferrer">View source on GitHub ↗</a>
         </div>
       </aside>
 
-      <main className="main-area">
+      <div className="workspace">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> Shipment investigation</div>
+          <div className="breadcrumb">Workspace <span>/</span> AI Chat</div>
           <div className="topbar-right">
             <span className={'connection' + (health ? ' connected' : '')}>{health ? '● API connected' : '○ API offline'}</span>
-            <span className="environment-label">{health?.inference_mode ?? 'unknown'} mode</span>
+            <span className="environment-label">{health?.inference_mode ?? 'unknown'} inference</span>
+            <button className="inspector-toggle" onClick={() => setInspectorOpen(v => !v)} aria-expanded={inspectorOpen} aria-controls="run-inspector">
+              {inspectorOpen ? 'Hide trace' : 'Show trace'}
+            </button>
           </div>
         </header>
 
-        <div className="content">
-          <div className="hero-top"><span className="pill">LIVE WORKFLOW LAB</span><span className="hero-version">MILESTONE 01 / 07</span></div>
-          <h1>Shipment <em>investigation.</em></h1>
-          <p className="hero-description">A transparent customer-support workflow that checks real structured evidence from synthetic business tools before preparing a response.</p>
-
-          <div className="metrics" aria-label="Demo capabilities">
-            <div><span className="metric-icon blue">◇</span><strong>3</strong><small>Available business tools</small></div>
-            <div><span className="metric-icon teal">✓</span><strong>Read-only</strong><small>Safe investigation</small></div>
-            <div><span className="metric-icon purple">⌁</span><strong>Auditable</strong><small>Every tool call traced</small></div>
-          </div>
-
-          <section className="workspace-card">
-            <div className="card-heading">
-              <div><span className="eyebrow">Start investigation</span><h2>Ask about a shipment</h2></div>
-              <span className="tag">Synthetic data</span>
-            </div>
-            <form onSubmit={submit}>
-              <label htmlFor="order-id">Order reference</label>
-              <select id="order-id" value={orderId} onChange={(e) => { setOrderId(e.target.value); setResult(null) }} disabled={loading || orders.length === 0}>
-                {orders.length === 0 && <option value="">Waiting for API...</option>}
-                {orders.map((item) => <option value={item.order_id} key={item.order_id}>{item.order_id} — {item.status}</option>)}
-              </select>
-              <label htmlFor="question">Customer message</label>
-              <textarea id="question" rows="3" maxLength="1000" value={question} onChange={(e) => setQuestion(e.target.value)} disabled={loading} placeholder="Describe the customer's shipment issue..." />
-              <div className="quick-label">Try an example</div>
-              <div className="quick-prompts">
-                {QUICK_PROMPTS.map((prompt) => (
-                  <button type="button" key={prompt} className="prompt-chip" onClick={() => setQuestion(prompt)} disabled={loading}>{prompt}</button>
-                ))}
+        <div className={'chat-layout' + (inspectorOpen ? '' : ' inspector-hidden')}>
+          <main className="chat-main">
+            <div className="chat-heading">
+              <div>
+                <span className="eyebrow">UNIFIED WORKFLOW · MILESTONE 01</span>
+                <h1>How can I <em>help?</em></h1>
+                <p>Ask naturally. AgentDesk AI will classify your request, validate the route, and run available tools.</p>
               </div>
-              <div className="form-footer">
-                <span><span className="green-dot">●</span> Read-only · No customer records modified</span>
-                <button className="submit-button" type="submit" disabled={loading || !orderId || !question.trim()}>
-                  {loading ? 'Investigating…' : 'Run investigation →'}
+              <span className="demo-tag">Synthetic data</span>
+            </div>
+
+            <section className="messages" aria-label="Conversation" aria-live="polite">
+              {messages.map(message => (
+                <ChatMessage
+                  key={message.id}
+                  message={message}
+                  onInspect={run => { setActiveRun(run); setInspectorOpen(true) }}
+                />
+              ))}
+              {messages.length === 1 && (
+                <div className="suggestions" aria-label="Suggested prompts">
+                  {PROMPTS.map(prompt => (
+                    <button key={prompt.title} type="button" className="suggestion" onClick={() => send(null, prompt.text)} disabled={loading}>
+                      <span className="suggestion-icon">{prompt.icon}</span>
+                      <strong>{prompt.title}</strong>
+                      <small>{prompt.text}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {loading && <div className="typing-indicator" role="status">◌ Classifying and processing request…</div>}
+              <div ref={bottomRef} />
+            </section>
+
+            <div className="composer-wrap">
+              {error && <p className="chat-error" role="alert">{error}</p>}
+              <form className="composer" onSubmit={event => send(event)}>
+                <label className="sr-only" htmlFor="chat-message">Chat message</label>
+                <textarea
+                  id="chat-message"
+                  value={text}
+                  onChange={event => setText(event.target.value)}
+                  onKeyDown={handleComposerKeys}
+                  placeholder="Ask about an order, a return, or a support ticket..."
+                  disabled={loading}
+                  maxLength={1000}
+                  rows={2}
+                />
+                <button className="send-button" type="submit" disabled={!text.trim() || loading} aria-label="Send message">
+                  {loading ? '…' : '↑'}
                 </button>
-              </div>
-            </form>
-          </section>
-
-          {error && <div className="error-banner" role="alert"><strong>Request failed</strong><p>{error}</p></div>}
-
-          {result && (
-            <div className="result-stack" aria-live="polite">
-              <section className="response-card">
-                <div className="card-heading">
-                  <div><span className="eyebrow">Investigation result</span><h2>Support response</h2></div>
-                  <span className={'status-badge ' + statusInfo.tone}>{statusInfo.label}</span>
-                </div>
-                <p className="answer-text">{result.answer}</p>
-                <div className="response-footer">
-                  <span>Model route: <strong>{result.model_route ?? 'Not called'}</strong></span>
-                  <span>{result.is_ai_draft ? 'AI draft — not an approved business action' : 'Deterministic demo response'}</span>
-                </div>
-              </section>
-              <ToolTrace evidence={result.evidence} />
+              </form>
+              <div className="composer-note">Enter to send · Shift+Enter for a new line · Demo only · Chat history is not saved</div>
             </div>
-          )}
-          <footer className="footer">Portfolio prototype · Synthetic records only · No refunds or order updates · Built with React and FastAPI</footer>
+          </main>
+
+          {inspectorOpen && <RunInspector run={activeRun} onClose={() => setInspectorOpen(false)} />}
         </div>
-      </main>
+      </div>
     </div>
   )
 }
