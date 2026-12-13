@@ -101,6 +101,8 @@ Default: `LLM_MODE=mock`, **not a real LLM**. To enable an eligible, authorized 
 - `hybrid`: uses task-based routing; currently only `response_draft` is exercised, mapped to Cloudflare. Future agent planning/evaluation routes map to Azure.
 - `mock`: deterministic response, no cost or keys; used in automated tests.
 
+The Azure OpenAI v1 provider reads `OPENAI_BASE_URL`, `OPENAI_MODEL_NAME`, and `OPENAI_API_KEY` from the private root `.env`. The adapter uses the Responses API. See [Azure OpenAI v1 setup](docs/azure-v1.md) for the validated configuration and Docker commands.
+
 **Never put tokens in React source, Vite `VITE_*` variables or GitHub.** Live providers, generation reliability and quota handling require separate integration tests and operational controls.
 
 ## Planned AI engineering milestones
