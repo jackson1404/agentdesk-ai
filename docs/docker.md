@@ -68,7 +68,9 @@ The Compose files load the backend's environment from the private root `.env` fi
 - `LLM_MODE=cloudflare`: provider calls are routed to the configured Cloudflare Workers AI model, only when account eligibility is confirmed.
 - `LLM_MODE=hybrid`: lightweight draft and future classification/extraction workers use Cloudflare, while future complex orchestration/evaluation uses Azure.
 
-In Milestone 1, **only `response_draft` is actively called** after shipment evidence is verified. The other task routes are reserved for future milestones. Real hosted-provider calls have not yet been acceptance-tested end-to-end.
+For the Azure v1 adapter, configure `OPENAI_BASE_URL`, `OPENAI_MODEL_NAME`, and `OPENAI_API_KEY` in the private root `.env`. See [Azure OpenAI v1 Docker setup](azure-v1.md). Recreate the backend container after changing environment variables.
+
+In Milestone 1, **only `response_draft` is actively called** after shipment evidence is verified. The other task routes are reserved for future milestones. The Azure v1 endpoint has been successfully called from a standalone Docker test; the integrated application flow still needs an end-to-end live check after this change.
 
 **Security:** Credentials must never go in `frontend/` source, `VITE_*` variables, Compose YAML, screenshots or commits. The previous exposed API token must remain revoked. `.env` is gitignored but Docker Compose environment values can still be inspected by someone with Docker daemon access. For a real hosted deployment, use a managed secret store, authenticated API, rate limits, budget controls, HTTPS and proper observability. No real customers are connected here.
 

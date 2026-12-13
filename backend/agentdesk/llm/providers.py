@@ -72,36 +72,46 @@ class CloudflareProvider:
 
 
 class AzureProvider:
-    """Optional Azure OpenAI deployment explicitly authorized for this project."""
+    """Azure OpenAI v1 Responses API adapter.
+
+    Azure v1 accepts the standard OpenAI Python client when base_url points
+    to the resource's /openai/v1 endpoint. Configuration stays server-side.
+    """
 
     def __init__(self):
-        self.endpoint = os.getenv("AZURE_OPENAI_ENDPOINT", "")
-        self.key = os.getenv("AZURE_OPENAI_API_KEY", "")
-        self.deployment = os.getenv("AZURE_OPENAI_DEPLOYMENT", "")
-        self.api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21")
-        if not all([self.endpoint, self.key, self.deployment]):
-            raise ProviderError("Azure OpenAI is not configured")
+        self.base_url = os.getenv("OPENAI_BASE_URL", "").strip().rstrip("/")
+        self.api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        self.model = os.getenv("OPENAI_MODEL_NAME", "").strip()
+
+        if not all((self.base_url, self.api_key, self.model)):
+            raise ProviderError(
+                "Azure OpenAI v1 is not configured; set OPENAI_BASE_URL, "
+                "OPENAI_MODEL_NAME and OPENAI_API_KEY in the private root .env"
+            )
+
+        self.base_url += "/"
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
-        from openai import AzureOpenAI, OpenAIError
+        from openai import OpenAI, OpenAIError
+
         try:
-            client = AzureOpenAI(
-                api_key=self.key,
-                azure_endpoint=self.endpoint,
-                api_version=self.api_version,
+            client = OpenAI(
+                base_url=self.base_url,
+                api_key=self.api_key,
                 timeout=30.0,
                 max_retries=0,
             )
-            result = client.chat.completions.create(
-                model=self.deployment,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
+            result = client.responses.create(
+                model=self.model,
+                instructions=system_prompt,
+                input=user_prompt,
+                max_output_tokens=400,
             )
-            output = result.choices[0].message.content
-            if not output:
-                raise ProviderError("Azure OpenAI returned no text response")
-            return output
-        except (OpenAIError, IndexError) as exc:
-            raise ProviderError("Azure OpenAI inference request failed") from exc
+        except OpenAIError as exc:
+            # Avoid surfacing provider error bodies and potential sensitive text.
+            raise ProviderError("Azure OpenAI v1 inference request failed") from exc
+
+        output = getattr(result, "output_text", None)
+        if not isinstance(output, str) or not output.strip():
+            raise ProviderError("Azure OpenAI v1 returned no text response")
+        return output.strip()
