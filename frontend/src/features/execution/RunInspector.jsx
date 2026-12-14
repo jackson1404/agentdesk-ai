@@ -1,0 +1,69 @@
+import { getChatStatusInfo, getStageLabel } from '../../chatUtils'
+
+function Stat({ label, value }) {
+  return <div className="inspector-stat"><span>{label}</span><strong>{value ?? '—'}</strong></div>
+}
+
+export function RunInspector({ run, onClose }) {
+  const status = run ? getChatStatusInfo(run.status) : null
+  return (
+    <aside className="inspector" id="run-inspector" aria-label="Run Inspector">
+      <div className="inspector-head">
+        <div><span className="eyebrow">EXECUTION OBSERVABILITY</span><h2>Run Inspector</h2></div>
+        <button onClick={onClose} className="inspector-close" aria-label="Close Run Inspector">×</button>
+      </div>
+      {!run ? (
+        <div className="inspector-empty">
+          <div className="inspector-empty-icon">⌁</div>
+          <strong>No execution selected</strong>
+          <p>Send a message to see classification, workflow dispatch, tool lookups and model routes.</p>
+        </div>
+      ) : (
+        <div className="inspector-body">
+          <div className="inspector-summary">
+            <span className={'message-status ' + status.tone}>{status.label}</span>
+            <p>{run.intent?.replaceAll('_', ' ')}</p>
+            <small>Run ID: {run.request_id?.slice(0, 8)}</small>
+          </div>
+          <div className="inspector-stats">
+            <Stat label="Intent classifier" value={run.classification_provider} />
+            <Stat label="Draft model" value={run.draft_provider || 'Not called'} />
+            <Stat label="Order" value={run.order_id} />
+            <Stat label="Review flag" value={run.review_required ? 'Required' : 'No'} />
+          </div>
+          <div className="inspector-section-title">
+            <h3>Execution timeline</h3>
+            <span>{run.trace?.length || 0} steps</span>
+          </div>
+          <ol className="execution-timeline">
+            {(run.trace || []).map((event, index) => (
+              <li key={index} className={'execution-step ' + event.outcome}>
+                <span className="timeline-dot">{event.outcome === 'success' ? '✓' : event.outcome === 'error' ? '!' : '·'}</span>
+                <div>
+                  <strong>{getStageLabel(event.stage)}</strong>
+                  <p>{event.detail}</p>
+                  {event.provider && <small>Provider: {event.provider}</small>}
+                </div>
+              </li>
+            ))}
+          </ol>
+          {run.evidence && (
+            <div className="inspector-evidence">
+              <h3>Verified evidence</h3>
+              <Stat label="Source" value={run.evidence.source || 'Not verified'} />
+              <Stat label="Delay reason" value={run.evidence.delay_reason || 'Not verified'} />
+              <Stat label="Reason code" value={run.evidence.reason_code || 'None'} />
+            </div>
+          )}
+          {run.review_required && (
+            <p className="inspector-warning">Review required is a status flag only. No ticket or human approval workflow has been created.</p>
+          )}
+          <details className="json-details">
+            <summary>View structured response</summary>
+            <pre>{JSON.stringify(run, null, 2)}</pre>
+          </details>
+        </div>
+      )}
+    </aside>
+  )
+}

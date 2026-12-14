@@ -1,59 +1,56 @@
-# AgentDesk AI — current architecture
+# AgentDesk AI — current implemented architecture
 
-## Deployable service boundary
-
-```mermaid
-flowchart LR
-  Browser["Customer browser"] -->|"HTTP localhost:8080"| Nginx["Frontend container: Nginx + React build"]
-  Nginx -->|"proxy /api/*"| API["Backend container: FastAPI"]
-  API --> Support["Support service"]
-  Support --> Shipment["Deterministic shipment workflow"]
-  Shipment --> Tools["Read-only JSON tools"]
-  Tools --> Shipment
-  Shipment -->|"verified evidence"| Router["LLM provider router"]
-  Router --> Mock["Mock / optional authorized hosted model"]
-  Mock --> Support
-  Support --> API
-  API --> Nginx
-  Nginx --> Browser
-```
-
-The two containers are **frontend** and **backend**. Python modules and future agents run inside the backend process, not necessarily as separate Docker services.
-
-### Current customer request path
-
-1. React sends `POST /api/investigate` with order ID and question.
-2. FastAPI uses a Pydantic request schema and invokes `answer_shipment()`.
-3. Python calls order tool first. If the order has a verified delay reason, early-return without carrier or warehouse calls.
-4. If status is `shipped`, call carrier; if `processing`, call warehouse; otherwise return `needs_review`.
-5. On `TimeoutError`, return `timeout_error`, mark review required and **do not call the LLM**.
-6. When evidence is verified, `ModelRouter` selects the provider. In default mode, the MockProvider uses a deterministic text template, **not AI inference**.
-7. API returns `ShipmentAnswer` with trace, status and evidence; React displays all three.
-
-## Development vs. production-style Compose
-
-- **Development:** `compose.dev.yaml`, Vite on host port 5173, FastAPI on host port 8000, live source mounts and hot reload. Browser uses Vite `/api` proxy; Vite's Node process connects to the backend Docker service.
-- **Production-style local:** `compose.yaml`, multi-stage build to static React assets, Nginx front door at localhost:8080, internal FastAPI service, healthcheck and non-root backend.
-
-There is **no WebSocket connection today**. Current traffic is ordinary HTTP request/response. WebSockets or SSE may be considered later if streaming agent events materially helps the UX.
-
-## Future AI workflow architecture (planned, NOT implemented)
+## Two deployable services
 
 ```mermaid
 flowchart TD
-  API["FastAPI request"] --> Intent["Intent router: schema validated"]
-  Intent -->|"shipment"| Shipment["Shipment baseline / future bounded agent"]
-  Intent -->|"support ticket"| Chain["Extract → validate → draft"]
-  Intent -->|"return"| Parallel["Parallel eligibility checks"]
-  Intent -->|"incident"| Orchestrator["Orchestrator → focused workers"]
-  Shipment --> Gate["Structured result gate"]
-  Chain --> Gate
-  Parallel --> Gate
-  Orchestrator --> Gate
-  Gate --> Evaluator["Evaluator → optional bounded revision"]
-  Gate --> Review["Human review when timeout/unknown"]
-  Evaluator --> API
-  Review --> API
+    Browser["React unified chat in browser"] --> Front["Frontend: Vite dev server or Nginx"]
+    Front -->|"POST /api/chat"| API["FastAPI backend"]
+    API --> Validation["Pydantic ChatRequest"]
+    Validation --> Classifier["Intent classifier"]
+    Classifier --> Routing["ModelRouter: intent_classification"]
+    Routing --> ClassifyProvider["Mock rules / authorized Cloudflare or Azure"]
+    ClassifyProvider --> Strict["Strict IntentClassification validation"]
+    Strict --> Dispatcher{"Python dispatcher"}
+    Dispatcher -->|"shipment"| Shipment["Existing deterministic shipment workflow"]
+    Dispatcher -->|"ticket / return"| Unavailable["Not implemented; no action"]
+    Dispatcher -->|"unknown / general"| Clarify["Clarification or information"]
+    Shipment --> Tools["Read-only JSON business tools"]
+    Tools --> Gate{"Evidence verified?"}
+    Gate -->|"yes"| Draft["ModelRouter: response_draft"]
+    Gate -->|"no"| Review["Needs review status; no LLM draft"]
+    Draft --> Result["ChatResponse + trace"]
+    Review --> Result
+    Unavailable --> Result
+    Clarify --> Result
+    Result --> Front
 ```
 
-The **hybrid LLM routing design** is provider-independent and deterministic: lightweight tasks may go to an eligible free hosted model, while approved complex reasoning may use Azure. Real production deployment additionally needs auth, structured tool-call permissions, persistence, policy gates, retries, audit logs, evaluation datasets, tracing, concurrency limits and cost budgets.
+In the **development** Docker setup, Vite forwards `/api` to `backend:8000`; in **production-style local** mode, Nginx does the forwarding. FastAPI and model credentials remain in the backend container.
+
+### Decision responsibilities
+
+1. **Intent classification**: model decides `shipment_investigation`, `support_ticket`, `return_request`, `general`, or `unknown`. In `LLM_MODE=mock`, deterministic rules stand in for an LLM.
+2. **Python dispatch**: Pydantic validates the classifier output. Python maps only the supported shipment intent to business logic. Unknown, low-confidence or unimplemented results do not run shipment tools.
+3. **Shipment tool lookup**: existing Python `if/elif` calls order, carrier or warehouse lookup based on verified structured order records.
+4. **Response drafting**: once evidence is sufficient, `ModelRouter` routes `response_draft` to mock, Cloudflare or Azure depending on `LLM_MODE`. No agent chooses its own tools.
+
+In hybrid mode, both **intent classification** and **response drafting** go to Cloudflare. Future complex reasoning/orchestration/evaluation tasks are configured for Azure but are not yet executed.
+
+### Failure and review semantics
+
+- Missing order ID, multiple IDs, low classification confidence → `needs_clarification`, without business lookup.
+- Classifier provider unavailable → `model_unavailable`; **no automatic paid fallback**.
+- Unparseable or invalid classifier JSON → `needs_clarification`; **no dispatch**.
+- Unimplemented return/ticket intent → `not_implemented`; no side effects.
+- Shipment lookup timeout → `timeout_error`, `review_required=true`; no LLM draft.
+- Missing verified shipment reason → `needs_review`; no LLM draft.
+- Draft provider failure after verified evidence → `model_unavailable`; grounded deterministic fallback.
+
+`review_required` is only a response flag. There is no persisted task, notification, approval UI, or resume action yet.
+
+### Observability and conversation limitations
+
+The response includes request ID, validated intent, provider names, evidence and a structured trace recording classification, dispatch, tools and drafting. No WebSockets, SSE, durable chat history, multi-user sessions, model evaluation or detailed token/latency tracking are implemented yet. React keeps local conversation state and a synthetic order context for a follow-up; this is **not** authorization or persistent memory.
+
+The next milestones add ticket chaining, parallel return assessments, orchestration/evaluation and eventually a controlled autonomous agent. See [roadmap](roadmap.md).
