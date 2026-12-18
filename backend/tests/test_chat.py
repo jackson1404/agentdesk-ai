@@ -63,16 +63,20 @@ def test_two_order_ids_require_clarification():
     assert data["evidence"] is None
 
 
-@pytest.mark.parametrize("message,intent", [
-    ("Please create a support ticket for me", "support_ticket"),
-    ("I need to return my order ORD-1001", "return_request"),
+@pytest.mark.parametrize("message,intent,expected_status", [
+    ("Please create a support ticket for me", "support_ticket", "needs_clarification"),
+    ("I need to return my order ORD-1001", "return_request", "not_implemented"),
 ])
-def test_future_workflow_is_honestly_unavailable(message, intent):
+def test_ticket_clarifies_missing_details_and_return_is_unavailable(message, intent, expected_status):
     data = send(message).json()
-    assert data["status"] == "not_implemented"
+    assert data["status"] == expected_status
     assert data["intent"] == intent
     assert data["evidence"] is None
-    assert "No business action" in data["answer"]
+    assert data["ticket_preview"] is None
+    if intent == "return_request":
+        assert "No business action" in data["answer"]
+    else:
+        assert "order" in data["answer"].lower()
 
 
 def test_unknown_message_and_general_greeting():
