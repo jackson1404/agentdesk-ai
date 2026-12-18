@@ -13,7 +13,7 @@ const PROMPTS = [
 const WELCOME = {
   id: 'welcome',
   role: 'assistant',
-  content: "Welcome to AgentDesk AI. Ask me about a synthetic order such as ORD-1001. I can investigate shipments and show you exactly how the workflow reached its result.",
+  content: "Welcome to AgentDesk AI. I can investigate synthetic shipments and prepare support-ticket drafts for your confirmation. Try an order such as ORD-1001.",
 }
 
 function Brand() {
@@ -66,8 +66,8 @@ export default function App() {
     const message = (suppliedMessage ?? text).trim()
     if (!message || loading) return
     const draftId = ticketDraftId ?? pendingTicket?.draft_id ?? null
-    const normalized = message.toLowerCase().replace(/[!.]/g, '').trim()
-    const explicitAction = ticketAction || (draftId && /^(yes|yes submit|submit it|confirm|confirm ticket)$/.test(normalized) ? 'confirm' : null) || (draftId && /^(cancel|cancel ticket|no cancel)$/.test(normalized) ? 'cancel' : null)
+    const normalized = message.toLowerCase().replace(/[!.,]/g, '').trim()
+    const explicitAction = ticketAction || (draftId && /^(yes|yes submit|yes submit it|yes please submit|submit it|confirm|confirm ticket)$/.test(normalized) ? 'confirm' : null) || (draftId && /^(cancel|cancel ticket|no cancel)$/.test(normalized) ? 'cancel' : null)
 
     setMessages(previous => [
       ...previous,
@@ -143,7 +143,7 @@ export default function App() {
           <main className="chat-main">
             <div className="chat-heading">
               <div>
-                <span className="eyebrow">UNIFIED WORKFLOW · MILESTONE 01</span>
+                <span className="eyebrow">UNIFIED WORKFLOW · MILESTONES 01–02</span>
                 <h1>How can I <em>help?</em></h1>
                 <p>Ask naturally. AgentDesk AI investigates shipments and prepares support-ticket drafts for your approval.</p>
               </div>
