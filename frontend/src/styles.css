@@ -216,3 +216,31 @@ h1 em { font-style: normal; color: #5776dd; }
   .suggestion { padding: 11px 13px; }
   .chat-heading h1 { font-size: 27px; }
 }
+
+/* Milestone 2: support-ticket draft approval in the existing chat */
+.ticket-preview {
+  margin-top: 14px; background: #fff; border: 1px solid #dce4f2;
+  border-radius: 12px; padding: 16px; max-width: 670px;
+  box-shadow: 0 5px 18px #162a4a0a;
+}
+.ticket-preview-heading {
+  display: block; font-size: 11px; font-weight: 850; text-transform: uppercase;
+  letter-spacing: 1px; color: #5375b2; margin-bottom: 12px;
+}
+.ticket-preview > div:not(.ticket-preview-actions) {
+  display: grid; grid-template-columns: 112px 1fr; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid #edf1f7; font-size: 12px;
+}
+.ticket-preview > div > span { color: #8291a6; }
+.ticket-preview > div > strong { color: #334a6b; font-weight: 750; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ticket-preview .ticket-preview-note { font-size: 11px; color: #916021; margin: 14px 0 10px; }
+.ticket-preview-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 13px; }
+.ticket-preview-actions button { font-size: 12px; border-radius: 8px; padding: 10px 14px; font-weight: 750; }
+.ticket-preview-actions .submit-button { border: 0; background: #506de2; color: #fff; }
+.ticket-preview-actions .cancel-button { border: 1px solid #dbe3ee; background: #fff; color: #536884; }
+.ticket-created { margin-top: 13px; border: 1px solid #b9e8d4; background: #eaf9f1; border-radius: 10px; padding: 13px; }
+.ticket-created strong, .ticket-created span { display: block; font-size: 12px; color: #1d7456; }
+.ticket-created span { margin-top: 6px; font-size: 11px; }
+@media (max-width: 460px) {
+ .ticket-preview > div:not(.ticket-preview-actions) { grid-template-columns: 1fr; gap: 2px; }
+}

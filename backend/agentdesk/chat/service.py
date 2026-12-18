@@ -9,12 +9,15 @@ from agentdesk.llm.providers import ProviderError
 from agentdesk.llm.router import ModelRouter
 from agentdesk.services.support import answer_shipment
 from agentdesk.tools.synthetic import SyntheticOrderTools
+from agentdesk.tickets.service import prepare_ticket
+from agentdesk.tickets.store import DraftUnavailable, TicketStore, default_ticket_store
 
 MIN_CONFIDENCE = 0.65
 
 
 def answer_chat(
-    request: ChatRequest, tools: SyntheticOrderTools, router: ModelRouter
+    request: ChatRequest, tools: SyntheticOrderTools, router: ModelRouter,
+    ticket_store: TicketStore | None = None,
 ) -> ChatResponse:
     """One read-only request; there is no durable session or human-review queue."""
     request_id = str(uuid4())
@@ -26,6 +29,48 @@ def answer_chat(
         return ChatResponse(
             request_id=request_id, status=status, answer=answer,
             intent=intent, trace=list(trace), **kwargs,
+        )
+
+
+    # Ticket confirmation is an explicit customer action; never let a model
+    # infer or authorize this write. A retry is idempotent in TicketStore.
+    if request.ticket_action:
+        store = ticket_store or default_ticket_store()
+        if not request.ticket_draft_id:
+            return reply("needs_clarification", "Select a pending ticket draft first.",
+                         intent="support_ticket")
+        if request.ticket_action == "cancel":
+            cancelled = store.cancel(request.ticket_draft_id)
+            trace.append(TraceEvent(
+                stage="ticket_confirmation", outcome="success" if cancelled else "error",
+                detail="Pending ticket draft cancelled" if cancelled else "Draft not available to cancel",
+            ))
+            return reply(
+                "ticket_cancelled" if cancelled else "needs_clarification",
+                "The draft was cancelled. No ticket was created." if cancelled
+                else "That ticket draft is unavailable. Start a new support request.",
+                intent="support_ticket",
+            )
+        try:
+            created = store.confirm(request.ticket_draft_id)
+        except DraftUnavailable:
+            trace.append(TraceEvent(
+                stage="ticket_confirmation", outcome="error",
+                detail="Draft missing, cancelled or expired",
+            ))
+            return reply(
+                "needs_clarification",
+                "That ticket draft is unavailable or expired. Please prepare a new ticket.",
+                intent="support_ticket",
+            )
+        trace.append(TraceEvent(
+            stage="ticket_confirmation", outcome="success",
+            detail="Explicit confirmation accepted; synthetic ticket created or previously confirmed",
+        ))
+        return reply(
+            "ticket_created",
+            f"Your synthetic support ticket {created.ticket_id} is now open for {created.order_id}.",
+            intent="support_ticket", order_id=created.order_id, created_ticket=created,
         )
 
     classifier_provider = router.select_route("intent_classification")
@@ -67,20 +112,39 @@ def answer_chat(
         ))
         return reply(
             "draft_ready",
-            "Hello! I'm AgentDesk AI. I can investigate a synthetic shipment if you provide an order ID such as ORD-1001. Ticket and return workflows are coming later.",
+            "Hello! I'm AgentDesk AI. I can investigate a synthetic shipment if you provide an order ID such as ORD-1001. Support ticket drafts can be reviewed and confirmed; return workflows are coming later.",
             intent="general", classification_provider=classifier_provider,
         )
 
-    if classification.intent in {"support_ticket", "return_request"}:
+    if classification.intent == "support_ticket":
+        trace.append(TraceEvent(
+            stage="workflow_dispatch", outcome="success",
+            detail="Support ticket prompt-chaining workflow selected",
+        ))
+        outcome = prepare_ticket(
+            message=request.message, context_order_id=request.context_order_id,
+            tools=tools, router=router, store=ticket_store or default_ticket_store(),
+        )
+        trace.extend(outcome.trace)
+        return reply(
+            outcome.status, outcome.answer,
+            intent="support_ticket", order_id=outcome.order_id,
+            classification_provider=classifier_provider,
+            extraction_provider=outcome.extraction_provider,
+            draft_provider=outcome.draft_provider,
+            ticket_preview=outcome.preview,
+            is_ai_draft=(outcome.preview is not None and outcome.draft_provider != "mock"),
+        )
+
+    if classification.intent == "return_request":
         trace.append(TraceEvent(
             stage="workflow_dispatch", outcome="skipped",
-            detail=f"{classification.intent} workflow not implemented yet",
+            detail="return_request workflow not implemented yet",
         ))
-        feature = "support ticket" if classification.intent == "support_ticket" else "return"
         return reply(
             "not_implemented",
-            f"I recognized your {feature} request, but that workflow is not available in this demo yet. No business action has been taken.",
-            intent=classification.intent, classification_provider=classifier_provider,
+            "I recognized your return request, but that workflow is not available in this demo yet. No business action has been taken.",
+            intent="return_request", classification_provider=classifier_provider,
         )
 
     # The only currently implemented dispatch target is shipment investigation.

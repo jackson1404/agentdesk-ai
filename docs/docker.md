@@ -20,7 +20,7 @@ Visit:
 - FastAPI Swagger: http://localhost:8000/docs
 - Health: http://localhost:8000/api/health
 
-Both source folders are bind-mounted. Python changes reload through Uvicorn and React changes reload through Vite. A named volume isolates the frontend's container `node_modules`. The frontend Vite proxy targets `http://backend:8000` on the Docker network; JavaScript in the browser requests **relative** URLs like `/api/orders`.
+Both source folders are bind-mounted. Python changes reload through Uvicorn and React changes reload through Vite. Named volumes isolate the frontend's container `node_modules` and persist synthetic ticket records in `ticket_data`. The frontend Vite proxy targets `http://backend:8000` on the Docker network; JavaScript in the browser requests **relative** URLs like `/api/orders`.
 
 Run tests inside containers:
 
@@ -68,9 +68,11 @@ The Compose files load the backend's environment from the private root `.env` fi
 - `LLM_MODE=cloudflare`: provider calls are routed to the configured Cloudflare Workers AI model, only when account eligibility is confirmed.
 - `LLM_MODE=hybrid`: lightweight draft and future classification/extraction workers use Cloudflare, while future complex orchestration/evaluation uses Azure.
 
+Ticket SQLite persistence: both Docker Compose modes mount the `ticket_data` named volume at `/app/runtime`, with `TICKET_DB_PATH=/app/runtime/tickets.sqlite3`. The production container still uses a read-only root filesystem and a writable volume for SQLite. Never run `docker compose down -v` unless you intend to delete stored synthetic tickets. The database is not committed to Git and does not contain real customer records.
+
 For the Azure v1 adapter, configure `OPENAI_BASE_URL`, `OPENAI_MODEL_NAME`, and `OPENAI_API_KEY` in the private root `.env`. See [Azure OpenAI v1 Docker setup](azure-v1.md). Recreate the backend container after changing environment variables.
 
-In Milestone 1, **only `response_draft` is actively called** after shipment evidence is verified. The other task routes are reserved for future milestones. The Azure v1 endpoint has been successfully called from a standalone Docker test; the integrated application flow still needs an end-to-end live check after this change.
+In Milestones 1–2, `intent_classification` and shipment `response_draft` are active. Ticket requests additionally call `information_extraction` and `focused_worker` when configured for live providers. All four are Cloudflare tasks in hybrid mode. Azure orchestration and evaluation remain future tasks. The Azure v1 endpoint has been successfully called from a standalone Docker test; the integrated application flow still needs an end-to-end live check after this change.
 
 **Security:** Credentials must never go in `frontend/` source, `VITE_*` variables, Compose YAML, screenshots or commits. The previous exposed API token must remain revoked. `.env` is gitignored but Docker Compose environment values can still be inspected by someone with Docker daemon access. For a real hosted deployment, use a managed secret store, authenticated API, rate limits, budget controls, HTTPS and proper observability. No real customers are connected here.
 

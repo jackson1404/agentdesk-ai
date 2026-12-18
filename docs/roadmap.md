@@ -6,11 +6,11 @@ The existing shipment investigation and Docker services are the completed **tech
 |---|---|---|---|
 | Foundation | Shipment investigation with synthetic tools, React/FastAPI and Docker | Deterministic workflow | Implemented |
 | M1 | Unified Chat + Run Inspector; classify intents and route shipment cases | Routing, validated JSON and task-based LLM selection | Implemented in this milestone |
-| M2 | Create structured support tickets through chat | Prompt Chaining (extract → validate → draft) | Planned |
+| M2 | Extract, validate, draft and explicitly confirm synthetic support tickets | Prompt Chaining + confirmation gate + SQLite | Implemented in this milestone |
 | M3 | Assess return eligibility through chat | Parallelization (multiple independent checks) | Planned |
 | M4 | Investigate multi-order incidents | Orchestrator–Workers and aggregation | Planned |
 | M5 | Evaluate and revise drafts | Evaluator–Optimizer with bounded iterations | Planned |
 | M6 | Investigate complex shipments dynamically | Bounded autonomous tool selection + HITL | Planned |
 | M7 | Production engineering and portfolio evaluation | Persistent history, robust evaluations, observability, budgets | Planned |
 
-**M1 limits:** Mock mode is deterministic rules, **not AI inference**. In hybrid mode, real Cloudflare inference is used for classification and drafting when the account is eligible and credentials are configured. Azure orchestration is mapped but not executed. The UI's conversation exists only in React memory; no approval queue or persisted tickets exist. Verify real-provider performance separately.
+**M1 limits:** Mock mode is deterministic rules, **not AI inference**. In hybrid mode, real Cloudflare inference is used for classification and drafting when the account is eligible and credentials are configured. Azure orchestration is mapped but not executed. The UI's conversation exists only in React memory; no human-review queue or persisted chat history exists. M2 adds persisted synthetic ticket drafts and records behind explicit customer confirmation. Verify real-provider performance separately.
