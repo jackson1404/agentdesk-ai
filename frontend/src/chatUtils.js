@@ -5,6 +5,9 @@ export const CHAT_STATUS = {
   timeout_error: { label: 'Tool timeout', tone: 'warning' },
   model_unavailable: { label: 'Model unavailable', tone: 'warning' },
   not_implemented: { label: 'Coming later', tone: 'neutral' },
+  ticket_awaiting_confirmation: { label: 'Confirm draft', tone: 'warning' },
+  ticket_created: { label: 'Ticket created', tone: 'success' },
+  ticket_cancelled: { label: 'Draft cancelled', tone: 'neutral' },
 }
 
 export function getChatStatusInfo(status) {
@@ -22,6 +25,11 @@ export function getStageLabel(stage) {
     warehouse_lookup: 'Warehouse lookup',
     lookup_timeout: 'Business tool timeout',
     response_draft: 'Response draft',
+    ticket_extraction: 'Ticket detail extraction',
+    ticket_validation: 'Ticket validation',
+    ticket_draft: 'Ticket drafting',
+    ticket_draft_storage: 'Save pending draft',
+    ticket_confirmation: 'Customer confirmation',
   }
   return names[stage] || stage.replaceAll('_', ' ')
 }

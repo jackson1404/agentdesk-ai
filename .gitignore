@@ -17,3 +17,11 @@ frontend/dist/
 frontend/.vite/
 .DS_Store
 *.log
+
+# Synthetic support-ticket database; never commit runtime records.
+.runtime/
+**/.runtime/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm

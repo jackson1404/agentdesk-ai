@@ -9,8 +9,11 @@ services:
         required: false
     environment:
       LLM_MODE: ${LLM_MODE:-mock}
+      TICKET_DB_PATH: /app/runtime/tickets.sqlite3
     expose:
       - "8000"
+    volumes:
+      - ticket_data:/app/runtime
     read_only: true
     tmpfs:
       - /tmp
@@ -38,6 +41,9 @@ services:
     restart: unless-stopped
     networks:
       - internal
+
+volumes:
+  ticket_data:
 
 networks:
   internal:

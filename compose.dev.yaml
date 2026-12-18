@@ -9,8 +9,10 @@ services:
         required: false
     environment:
       LLM_MODE: ${LLM_MODE:-mock}
+      TICKET_DB_PATH: /app/runtime/tickets.sqlite3
     volumes:
       - ./backend:/app
+      - ticket_data:/app/runtime
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -41,6 +43,7 @@ services:
 
 volumes:
   frontend_node_modules:
+  ticket_data:
 
 networks:
   internal:

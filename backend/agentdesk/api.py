@@ -22,7 +22,7 @@ load_dotenv()
 app = FastAPI(
     title="AgentDesk AI API",
     description="Read-only, synthetic-data customer-support investigation demo",
-    version="0.3.0",
+    version="0.4.0",
 )
 allowed_origins = [
     origin.strip()

@@ -36,13 +36,15 @@ export async function investigateShipment({ orderId, question }) {
   return parseResponse(response)
 }
 
-export async function sendChat(message, contextOrderId = null) {
+export async function sendChat(message, contextOrderId = null, ticketAction = null, ticketDraftId = null) {
   const response = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       message,
       context_order_id: contextOrderId,
+      ticket_action: ticketAction,
+      ticket_draft_id: ticketDraftId,
     }),
   })
   return parseResponse(response)
