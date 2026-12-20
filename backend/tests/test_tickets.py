@@ -112,7 +112,7 @@ def test_unverified_model_supplied_order_id_is_rejected(tmp_path):
     provider = Mock()
     provider.generate.side_effect = [
         '{"intent":"support_ticket","order_id":"ORD-1001","confidence":0.98}',
-        '{"category":"delivery_delay","order_id":"ORD-9999","summary":"Order is delayed for support"}',
+        '{"category":"delivery_delay","order_id":"ORD-9999","summary":"Order is delayed for support","product_name":null,"issue_evidence":"delayed","order_related":true,"purchase_reference":null}',
     ]
     router = ModelRouter("hybrid", providers={"cloudflare": provider})
     result = answer_chat(
@@ -129,7 +129,7 @@ def test_hosted_model_two_prompt_steps_use_cloudflare_in_hybrid(tmp_path):
     provider = Mock()
     provider.generate.side_effect = [
         '{"intent":"support_ticket","order_id":"ORD-1001","confidence":0.98}',
-        '{"category":"delivery_delay","order_id":"ORD-1001","summary":"Delivery is delayed"}',
+        '{"category":"delivery_delay","order_id":"ORD-1001","summary":"Delivery is delayed","product_name":null,"issue_evidence":"delayed","order_related":true,"purchase_reference":null}',
         '{"subject":"Complaint regarding delayed order ORD-1001"}',
     ]
     router = ModelRouter("hybrid", providers={"cloudflare": provider})
@@ -169,7 +169,7 @@ def test_invalid_draft_json_does_not_create_ticket(tmp_path):
     provider = Mock()
     provider.generate.side_effect = [
         '{"intent":"support_ticket","order_id":"ORD-1001","confidence":0.98}',
-        '{"category":"delivery_delay","order_id":"ORD-1001","summary":"Delivery is delayed"}',
+        '{"category":"delivery_delay","order_id":"ORD-1001","summary":"Delivery is delayed","product_name":null,"issue_evidence":"delayed","order_related":true,"purchase_reference":null}',
         'not-json',
     ]
     result = answer_chat(

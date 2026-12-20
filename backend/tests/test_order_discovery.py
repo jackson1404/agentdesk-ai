@@ -9,8 +9,8 @@ from agentdesk.api import app
 from agentdesk.chat.schemas import ChatRequest
 from agentdesk.chat.service import answer_chat
 from agentdesk.llm.router import ModelRouter
-from agentdesk.tickets.discovery import discover
-from agentdesk.tickets.schemas import TicketExtraction
+from agentdesk.tickets.discovery import OrderSearch, discover
+from agentdesk.tickets.schemas import PurchaseReference
 from agentdesk.tickets.store import TicketStore
 from agentdesk.tools.synthetic import SyntheticOrderTools
 
@@ -100,12 +100,12 @@ def test_expired_selection(tmp_path):
 def test_search_is_scoped_and_calendar_period_is_deterministic():
     tools = SyntheticOrderTools()
     tools.orders["ORD-1003"]["customer_id"] = "OTHER-CUSTOMER"
-    extraction = TicketExtraction(category="damaged_item", summary="Headphones broken", product_name="Sony headphones")
-    candidates = discover(tools, extraction, "My Sony headphones are broken", today=date(2026, 12, 20))
+    search = OrderSearch(None, "Sony headphones", None)
+    candidates = discover(tools, search, today=date(2026, 12, 20))
     assert [c.order_id for c in candidates] == ["ORD-1001"]
-    assert discover(tools, extraction, "My Sony headphones are broken", order_id="ORD-1003") == []
-    extraction.purchase_period = "last week"
-    candidates = discover(tools, extraction, "My Sony headphones from last week are broken", today=date(2026, 12, 20))
+    assert discover(tools, OrderSearch("ORD-1003", "Sony headphones", None)) == []
+    reference = PurchaseReference(kind="last_week", evidence="last week")
+    candidates = discover(tools, OrderSearch(None, "Sony headphones", reference), today=date(2026, 12, 20))
     assert [c.order_id for c in candidates] == ["ORD-1001"]
 
 
@@ -113,7 +113,7 @@ def test_hybrid_prompt_chain_waits_for_selection(tmp_path):
     provider = Mock()
     provider.generate.side_effect = [
         '{"intent":"support_ticket","order_id":null,"confidence":0.99}',
-        '{"category":"damaged_item","order_id":null,"summary":"Broken headphones","product_name":"Sony headphones","purchase_period":null}',
+        '{"category":"damaged_item","order_id":null,"summary":"Broken headphones","product_name":"Sony headphones","issue_evidence":"are broken","order_related":true,"purchase_reference":null}',
         '{"subject":"Broken Sony headphones complaint"}',
     ]
     router = ModelRouter("hybrid", {"cloudflare": provider})

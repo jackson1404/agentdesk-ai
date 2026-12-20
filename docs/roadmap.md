@@ -7,6 +7,8 @@ The existing shipment investigation and Docker services are the completed **tech
 | Foundation | Shipment investigation with synthetic tools, React/FastAPI and Docker | Deterministic workflow | Implemented |
 | M1 | Unified Chat + Run Inspector; classify intents and route shipment cases | Routing, validated JSON and task-based LLM selection | Implemented in this milestone |
 | M2 | Extract, validate, draft and explicitly confirm synthetic support tickets | Prompt Chaining + confirmation gate + SQLite | Implemented in this milestone |
+| M2.1 | Discover purchases and select order items; general support | Entity resolution + minimal selection state | Implemented |
+| M2.2 | Interpret flexible complaint and purchase references | Semantic extraction + validated structured business search | Implemented |
 | M3 | Assess return eligibility through chat | Parallelization (multiple independent checks) | Planned |
 | M4 | Investigate multi-order incidents | Orchestrator–Workers and aggregation | Planned |
 | M5 | Evaluate and revise drafts | Evaluator–Optimizer with bounded iterations | Planned |

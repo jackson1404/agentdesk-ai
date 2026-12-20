@@ -1,5 +1,7 @@
 # Milestone 2.1 — Customer support order discovery
 
+> Historical milestone design. Live extraction and purchase reference handling are superseded by [Milestone 2.2](milestone-2-2-semantic-extraction.md).
+
 Scope: extend the existing support ticket prompt chain. No full conversation memory,
 authentication, general support knowledge resolution, ticket assignment, real payments
 or return execution. Shipment investigation remains unchanged.

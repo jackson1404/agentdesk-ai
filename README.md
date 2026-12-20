@@ -68,6 +68,8 @@ Milestone 2.1 adds product/date/order discovery, explicit purchased-item selecti
 
 The frontend keeps an ephemeral conversation and optional last synthetic order ID **in memory within the current browser tab only**. Short-lived pending order selections, synthetic ticket drafts and confirmed tickets are persisted separately in a local SQLite database on the `ticket_data` Docker volume. There is **no authenticated user context, durable chat history, or real customer service integration**. The ticket approval token is for this local demonstration only.
 
+Milestone 2.2 separates semantic extraction (live model) from typed validation and deterministic purchase search. See [semantic extraction design and test inputs](docs/milestone-2-2-semantic-extraction.md). Project-wide engineering guidelines are in [AGENTS.md](AGENTS.md).
+
 ## Project structure
 
 ```text
