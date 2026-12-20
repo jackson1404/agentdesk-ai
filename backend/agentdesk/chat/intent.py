@@ -2,10 +2,9 @@
 import json
 import re
 
-from pydantic import ValidationError
-
 from agentdesk.chat.schemas import IntentClassification
 from agentdesk.llm.router import ModelRouter
+from agentdesk.llm.structured import InvalidStructuredOutput, decode_structured
 
 # Extract an ID from the user's literal text; never trust a model-invented ID.
 ORDER_ID = re.compile(r"\bORD-[A-Za-z0-9-]+\b", re.IGNORECASE)
@@ -75,11 +74,6 @@ def classify_intent(message: str, router: ModelRouter) -> tuple[IntentClassifica
         json.dumps({"message": message}, ensure_ascii=False),
     )
     try:
-        # Fail closed on prose, code fences, missing fields, and unexpected intents.
-        parsed = json.loads(raw.strip())
-        if not isinstance(parsed, dict):
-            raise ValueError("Expected a JSON object")
-        result = IntentClassification.model_validate(parsed)
-        return result, provider
-    except (ValueError, ValidationError, TypeError) as exc:
+        return decode_structured(raw, IntentClassification), provider
+    except InvalidStructuredOutput as exc:
         raise InvalidClassificationError("Classifier returned invalid structured output") from exc

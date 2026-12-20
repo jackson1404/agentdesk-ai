@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from agentdesk.tickets.schemas import OrderCandidate, OrderSelection, TicketExtraction, TicketPreview, TicketResult
+from agentdesk.tickets.schemas import OrderCandidate, OrderSelection, TicketDraftContext, TicketPreview, TicketResult
 
 DRAFT_TTL_SECONDS = 30 * 60
 
@@ -51,18 +51,18 @@ class TicketStore:
                 extraction TEXT NOT NULL, candidates TEXT NOT NULL, created_at INTEGER NOT NULL
             )""")
 
-    def save_selection(self, message: str, extraction: TicketExtraction,
+    def save_selection(self, message: str, extraction: TicketDraftContext,
                        candidates: list[OrderCandidate]) -> OrderSelection:
         selection = OrderSelection(selection_id=str(uuid4()), candidates=candidates)
         with self._connection() as db:
             db.execute("DELETE FROM pending_order_selections WHERE created_at < ?",
                        (int(time.time()) - DRAFT_TTL_SECONDS,))
             db.execute("INSERT INTO pending_order_selections VALUES (?, ?, ?, ?, ?)",
-                       (selection.selection_id, message, extraction.model_dump_json(),
+                       (selection.selection_id, message, TicketDraftContext(category=extraction.category, summary=extraction.summary).model_dump_json(),
                         json.dumps([c.model_dump() for c in candidates]), int(time.time())))
         return selection
 
-    def take_selection(self, selection_id: str, item_id: str):
+    def take_selection(self, selection_id: str, item_id: str) -> tuple[str, TicketDraftContext, OrderCandidate]:
         """Consume a valid selection once; reject tampered and expired IDs."""
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -75,7 +75,7 @@ class TicketStore:
             if chosen is None:
                 raise DraftUnavailable("Choose an item from the displayed orders.")
             db.execute("DELETE FROM pending_order_selections WHERE selection_id=?", (selection_id,))
-            return row["message"], TicketExtraction.model_validate_json(row["extraction"]), chosen
+            return row["message"], TicketDraftContext.model_validate_json(row["extraction"]), chosen
 
     @contextmanager
     def _connection(self):
