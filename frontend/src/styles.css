@@ -244,3 +244,12 @@ h1 em { font-style: normal; color: #5776dd; }
 @media (max-width: 460px) {
  .ticket-preview > div:not(.ticket-preview-actions) { grid-template-columns: 1fr; gap: 2px; }
 }
+
+.order-option {
+  display: grid; gap: 0.3rem; text-align: left; width: 100%;
+  padding: 0.75rem; margin: 0.35rem 0; border: 1px solid currentColor;
+  border-radius: 0.5rem; background: transparent; color: inherit; cursor: pointer;
+}
+.order-option span { font-size: 0.8rem; }
+.order-option:disabled { opacity: 0.55; cursor: default; }
+.order-option:not(:disabled):hover { outline: 2px solid currentColor; }

@@ -1,7 +1,95 @@
 {
-  "ORD-1001": {"order_id": "ORD-1001", "status": "shipped", "delay_reason": null},
-  "ORD-1002": {"order_id": "ORD-1002", "status": "shipped", "delay_reason": "Weather disruption"},
-  "ORD-1003": {"order_id": "ORD-1003", "status": "processing", "delay_reason": null},
-  "ORD-1004": {"order_id": "ORD-1004", "status": "shipped", "delay_reason": null},
-  "ORD-1005": {"order_id": "ORD-1005", "status": "delivered", "delay_reason": null}
+  "ORD-1001": {
+    "order_id": "ORD-1001",
+    "status": "shipped",
+    "delay_reason": null,
+    "customer_id": "DEMO-CUSTOMER",
+    "purchase_days_ago": 12,
+    "items": [
+      {
+        "item_id": "ORD-1001-1",
+        "product_name": "Sony WH-1000XM5 Headphones",
+        "aliases": [
+          "sony headphones",
+          "headphones"
+        ]
+      }
+    ]
+  },
+  "ORD-1002": {
+    "order_id": "ORD-1002",
+    "status": "shipped",
+    "delay_reason": "Weather disruption",
+    "customer_id": "DEMO-CUSTOMER",
+    "purchase_days_ago": 9,
+    "items": [
+      {
+        "item_id": "ORD-1002-1",
+        "product_name": "Logitech MX Master 3S Mouse",
+        "aliases": [
+          "logitech mouse",
+          "mouse"
+        ]
+      }
+    ]
+  },
+  "ORD-1003": {
+    "order_id": "ORD-1003",
+    "status": "processing",
+    "delay_reason": null,
+    "customer_id": "DEMO-CUSTOMER",
+    "purchase_days_ago": 5,
+    "items": [
+      {
+        "item_id": "ORD-1003-1",
+        "product_name": "Sony WH-1000XM5 Headphones",
+        "aliases": [
+          "sony headphones",
+          "headphones"
+        ]
+      }
+    ]
+  },
+  "ORD-1004": {
+    "order_id": "ORD-1004",
+    "status": "shipped",
+    "delay_reason": null,
+    "customer_id": "DEMO-CUSTOMER",
+    "purchase_days_ago": 3,
+    "items": [
+      {
+        "item_id": "ORD-1004-1",
+        "product_name": "Samsung 27-inch Monitor",
+        "aliases": [
+          "samsung monitor",
+          "monitor"
+        ]
+      }
+    ]
+  },
+  "ORD-1005": {
+    "order_id": "ORD-1005",
+    "status": "delivered",
+    "delay_reason": null,
+    "customer_id": "DEMO-CUSTOMER",
+    "purchase_days_ago": 1,
+    "items": [
+      {
+        "item_id": "ORD-1005-1",
+        "product_name": "Lenovo ThinkPad Laptop",
+        "aliases": [
+          "lenovo laptop",
+          "laptop"
+        ]
+      },
+      {
+        "item_id": "ORD-1005-2",
+        "product_name": "USB-C Dock",
+        "aliases": [
+          "dock",
+          "usb-c dock"
+        ]
+      }
+    ]
+  }
 }

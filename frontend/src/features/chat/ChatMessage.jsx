@@ -1,6 +1,6 @@
 import { getChatStatusInfo } from '../../chatUtils'
 
-export function ChatMessage({ message, onInspect, canAct, onConfirm, onCancel }) {
+export function ChatMessage({ message, onInspect, canAct, canSelect, onSelect, onConfirm, onCancel }) {
   const isAssistant = message.role === 'assistant'
   const status = message.run ? getChatStatusInfo(message.run.status) : null
 
@@ -16,10 +16,25 @@ export function ChatMessage({ message, onInspect, canAct, onConfirm, onCancel })
           {message.error && <span className="message-status warning">Request failed</span>}
         </div>
         <p>{message.content}</p>
+        {message.run?.order_selection && (
+          <div className="ticket-preview" aria-label="Select purchased item">
+            <span className="ticket-preview-heading">Choose the affected purchase</span>
+            {message.run.order_selection.candidates.map(item => (
+              <button key={item.item_id} className="order-option" type="button" disabled={!canSelect}
+                onClick={() => onSelect(message.run.order_selection, item)}>
+                <strong>{item.product_name}</strong>
+                <span>{item.order_id} · {item.purchase_date} · {item.order_status}</span>
+                <span>Select purchase →</span>
+              </button>
+            ))}
+            <p className="ticket-preview-note">Only demo customer purchases are listed. No ticket exists yet.</p>
+          </div>
+        )}
         {message.run?.ticket_preview && (
           <div className="ticket-preview" aria-label="Support ticket draft">
             <span className="ticket-preview-heading">Draft — confirmation required</span>
-            <div><span>Order</span><strong>{message.run.ticket_preview.order_id}</strong></div>
+            <div><span>Order</span><strong>{message.run.ticket_preview.order_id ?? "Not applicable"}</strong></div>
+            {message.run.ticket_preview.product_name && <div><span>Product</span><strong>{message.run.ticket_preview.product_name}</strong></div>}
             <div><span>Category</span><strong>{message.run.ticket_preview.category.replaceAll("_", " ")}</strong></div>
             <div><span>Subject</span><strong>{message.run.ticket_preview.subject}</strong></div>
             <div><span>Your original message</span><strong>{message.run.ticket_preview.customer_message}</strong></div>
@@ -33,7 +48,7 @@ export function ChatMessage({ message, onInspect, canAct, onConfirm, onCancel })
         {message.run?.created_ticket && (
           <div className="ticket-created" aria-label="Created support ticket">
             <strong>Demo ticket created: {message.run.created_ticket.ticket_id}</strong>
-            <span>Order {message.run.created_ticket.order_id} · Status: {message.run.created_ticket.status}</span>
+            <span>{message.run.created_ticket.order_id ? "Order " + message.run.created_ticket.order_id : "General support"} · Status: {message.run.created_ticket.status}</span>
           </div>
         )}
         {message.run && (

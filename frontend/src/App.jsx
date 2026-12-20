@@ -6,7 +6,7 @@ import { RunInspector } from './features/execution/RunInspector'
 const PROMPTS = [
   { icon: '📦', title: 'Track an order', text: 'Why is my order ORD-1001 delayed?' },
   { icon: '🔎', title: 'Missing information', text: 'Where is my package?' },
-  { icon: '🎫', title: 'Support request', text: 'My order ORD-1001 is delayed. Please create a support ticket.' },
+  { icon: '🎫', title: 'Support request', text: 'My Sony headphones are broken. Please create a support ticket.' },
   { icon: '↩', title: 'Return request', text: 'Can I return my order ORD-1003?' },
 ]
 
@@ -32,6 +32,7 @@ export default function App() {
   const [activeRun, setActiveRun] = useState(null)
   const [inspectorOpen, setInspectorOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth > 760)
   const [contextOrderId, setContextOrderId] = useState(null)
+  const [pendingSelection, setPendingSelection] = useState(null)
   const [pendingTicket, setPendingTicket] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -56,18 +57,19 @@ export default function App() {
     setMessages([WELCOME])
     setContextOrderId(null)
     setPendingTicket(null)
+    setPendingSelection(null)
     setActiveRun(null)
     setError('')
     setText('')
   }
 
-  async function send(event, suppliedMessage, ticketAction = null, ticketDraftId = null) {
+  async function send(event, suppliedMessage, ticketAction = null, ticketDraftId = null, selection = null) {
     event?.preventDefault()
     const message = (suppliedMessage ?? text).trim()
     if (!message || loading) return
     const draftId = ticketDraftId ?? pendingTicket?.draft_id ?? null
     const normalized = message.toLowerCase().replace(/[!.,]/g, '').trim()
-    const explicitAction = ticketAction || (draftId && /^(yes|yes submit|yes submit it|yes please submit|submit it|confirm|confirm ticket)$/.test(normalized) ? 'confirm' : null) || (draftId && /^(cancel|cancel ticket|no cancel)$/.test(normalized) ? 'cancel' : null)
+    const explicitAction = selection ? null : ticketAction || (draftId && /^(yes|yes submit|yes submit it|yes please submit|submit it|confirm|confirm ticket)$/.test(normalized) ? 'confirm' : null) || (draftId && /^(cancel|cancel ticket|no cancel)$/.test(normalized) ? 'cancel' : null)
 
     setMessages(previous => [
       ...previous,
@@ -78,14 +80,14 @@ export default function App() {
     setLoading(true)
 
     try {
-      const data = await sendChat(message, contextOrderId, explicitAction, explicitAction ? draftId : null)
+      const data = await sendChat(message, contextOrderId, explicitAction, explicitAction ? draftId : null, selection)
       setMessages(previous => [
         ...previous,
         { id: data.request_id, role: 'assistant', content: data.answer, run: data },
       ])
       if (data.order_id) setContextOrderId(data.order_id)
-      if (data.ticket_preview) setPendingTicket(data.ticket_preview)
-      if (data.status === "ticket_created" || data.status === "ticket_cancelled") setPendingTicket(null)
+      setPendingSelection(data.order_selection ?? null)
+      setPendingTicket(data.ticket_preview ?? null)
       setActiveRun(data)
       // Mobile does not force-open an overlay after each message.
     } catch (failure) {
@@ -121,7 +123,7 @@ export default function App() {
           <p>Intent routing selects the available business workflow. The inspector shows what actually ran.</p>
         </div>
         <div className="sidebar-bottom">
-          <div className="side-note"><strong>Demo environment</strong><span>Synthetic orders · Read-only tools · No real customer records</span></div>
+          <div className="side-note"><strong>Demo environment</strong><span>Synthetic orders and tickets · No real customer records</span></div>
           <a href="https://github.com/jackson1404/agentdesk-ai" target="_blank" rel="noreferrer">View source on GitHub ↗</a>
         </div>
       </aside>
@@ -143,7 +145,7 @@ export default function App() {
           <main className="chat-main">
             <div className="chat-heading">
               <div>
-                <span className="eyebrow">UNIFIED WORKFLOW · MILESTONES 01–02</span>
+                <span className="eyebrow">UNIFIED WORKFLOW · MILESTONES 01–02.1</span>
                 <h1>How can I <em>help?</em></h1>
                 <p>Ask naturally. AgentDesk AI investigates shipments and prepares support-ticket drafts for your approval.</p>
               </div>
@@ -157,6 +159,8 @@ export default function App() {
                   message={message}
                   onInspect={run => { setActiveRun(run); setInspectorOpen(true) }}
                   canAct={Boolean(message.run?.ticket_preview && pendingTicket?.draft_id === message.run.ticket_preview.draft_id && !loading)}
+                  canSelect={Boolean(message.run?.order_selection && pendingSelection?.selection_id === message.run.order_selection.selection_id && !loading)}
+                  onSelect={(selection, item) => send(null, "Select " + item.product_name + " (" + item.order_id + ")", null, null, {selection_id: selection.selection_id, item_id: item.item_id})}
                   onConfirm={draft => send(null, "Confirm ticket", "confirm", draft.draft_id)}
                   onCancel={draft => send(null, "Cancel ticket", "cancel", draft.draft_id)}
                 />

@@ -48,6 +48,13 @@ export function RunInspector({ run, onClose }) {
               </li>
             ))}
           </ol>
+          {run.order_selection && (
+            <div className="inspector-evidence">
+              <h3>Order discovery</h3>
+              <Stat label="Matching items" value={run.order_selection.candidates.length} />
+              <Stat label="Next action" value="Customer selects purchase" />
+            </div>
+          )}
           {run.ticket_preview && (
             <div className="inspector-evidence">
               <h3>Pending ticket draft</h3>

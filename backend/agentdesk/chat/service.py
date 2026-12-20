@@ -9,7 +9,7 @@ from agentdesk.llm.providers import ProviderError
 from agentdesk.llm.router import ModelRouter
 from agentdesk.services.support import answer_shipment
 from agentdesk.tools.synthetic import SyntheticOrderTools
-from agentdesk.tickets.service import prepare_ticket
+from agentdesk.tickets.service import prepare_ticket, select_ticket_order
 from agentdesk.tickets.store import DraftUnavailable, TicketStore, default_ticket_store
 
 MIN_CONFIDENCE = 0.65
@@ -19,7 +19,7 @@ def answer_chat(
     request: ChatRequest, tools: SyntheticOrderTools, router: ModelRouter,
     ticket_store: TicketStore | None = None,
 ) -> ChatResponse:
-    """One read-only request; there is no durable session or human-review queue."""
+    """One request; ticket/selection state is persisted without a durable chat session."""
     request_id = str(uuid4())
     trace: list[TraceEvent] = [
         TraceEvent(stage="request_validation", outcome="success", detail="Message accepted")
@@ -31,6 +31,16 @@ def answer_chat(
             intent=intent, trace=list(trace), **kwargs,
         )
 
+
+    if request.order_selection_id or request.selected_item_id:
+        if request.ticket_action or not request.order_selection_id or not request.selected_item_id:
+            return reply("needs_clarification", "Choose a valid order item first.", intent="support_ticket")
+        outcome = select_ticket_order(request.order_selection_id, request.selected_item_id,
+                                      tools, router, ticket_store or default_ticket_store())
+        trace.extend(outcome.trace)
+        return reply(outcome.status, outcome.answer, intent="support_ticket", order_id=outcome.order_id,
+                     draft_provider=outcome.draft_provider, ticket_preview=outcome.preview,
+                     is_ai_draft=outcome.preview is not None and outcome.draft_provider != "mock")
 
     # Ticket confirmation is an explicit customer action; never let a model
     # infer or authorize this write. A retry is idempotent in TicketStore.
@@ -69,7 +79,7 @@ def answer_chat(
         ))
         return reply(
             "ticket_created",
-            f"Your synthetic support ticket {created.ticket_id} is now open for {created.order_id}.",
+            f"Your synthetic support ticket {created.ticket_id} is now open" + (f" for {created.order_id}." if created.order_id else "."),
             intent="support_ticket", order_id=created.order_id, created_ticket=created,
         )
 
@@ -133,6 +143,7 @@ def answer_chat(
             extraction_provider=outcome.extraction_provider,
             draft_provider=outcome.draft_provider,
             ticket_preview=outcome.preview,
+            order_selection=outcome.selection,
             is_ai_draft=(outcome.preview is not None and outcome.draft_provider != "mock"),
         )
 
@@ -147,7 +158,7 @@ def answer_chat(
             intent="return_request", classification_provider=classifier_provider,
         )
 
-    # The only currently implemented dispatch target is shipment investigation.
+    # Shipment investigation remains an independent dispatch target.
     identifiers = explicit_order_ids(request.message)
     if len(identifiers) > 1:
         trace.append(TraceEvent(

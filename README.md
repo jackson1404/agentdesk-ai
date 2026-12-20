@@ -53,7 +53,7 @@ React Chat
    -> Strict Pydantic classification validation
    -> Python dispatcher
       -> shipment_investigation: existing deterministic shipment lookup
-      -> support_ticket: extract -> validate -> draft -> customer confirms -> SQLite ticket
+      -> support_ticket: extract -> discover/select order (if needed) -> validate -> draft -> confirm -> SQLite
       -> return_request: unavailable (no side effects)
       -> general/unknown: information or clarification
    -> Verified evidence gate (shipment only)
@@ -64,7 +64,9 @@ React Chat
 
 All data is synthetic. `review_required` is **a status flag, not a real human-approval queue**.
 
-The frontend keeps an ephemeral conversation and optional last synthetic order ID **in memory within the current browser tab only**. Synthetic ticket drafts and confirmed tickets are persisted separately in a local SQLite database on the `ticket_data` Docker volume. There is **no authenticated user context, durable chat history, or real customer service integration**. The ticket approval token is for this local demonstration only.
+Milestone 2.1 adds product/date/order discovery, explicit purchased-item selection and order-independent general support tickets. See [functional design and manual UI tests](docs/milestone-2-1-order-discovery.md).
+
+The frontend keeps an ephemeral conversation and optional last synthetic order ID **in memory within the current browser tab only**. Short-lived pending order selections, synthetic ticket drafts and confirmed tickets are persisted separately in a local SQLite database on the `ticket_data` Docker volume. There is **no authenticated user context, durable chat history, or real customer service integration**. The ticket approval token is for this local demonstration only.
 
 ## Project structure
 
