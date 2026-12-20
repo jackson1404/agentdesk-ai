@@ -3,6 +3,7 @@
 Draft IDs are opaque demo capabilities, NOT real-user authentication. Confirmation
 uses a single write transaction so retries never create duplicate tickets.
 """
+import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
@@ -10,7 +11,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from agentdesk.tickets.schemas import TicketPreview, TicketResult
+from agentdesk.tickets.schemas import OrderCandidate, OrderSelection, TicketExtraction, TicketPreview, TicketResult
 
 DRAFT_TTL_SECONDS = 30 * 60
 
@@ -24,28 +25,57 @@ class TicketStore:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as db:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS ticket_drafts (
-                    draft_id TEXT PRIMARY KEY,
-                    order_id TEXT NOT NULL,
-                    category TEXT NOT NULL,
-                    subject TEXT NOT NULL,
-                    customer_message TEXT NOT NULL,
-                    status TEXT NOT NULL DEFAULT 'pending',
-                    created_at INTEGER NOT NULL,
-                    ticket_id TEXT
-                );
-                CREATE TABLE IF NOT EXISTS tickets (
-                    ticket_id TEXT PRIMARY KEY,
-                    draft_id TEXT NOT NULL UNIQUE,
-                    order_id TEXT NOT NULL,
-                    category TEXT NOT NULL,
-                    subject TEXT NOT NULL,
-                    customer_message TEXT NOT NULL,
-                    status TEXT NOT NULL DEFAULT 'open',
-                    created_at INTEGER NOT NULL
-                );
-            """)
+            db.execute("BEGIN IMMEDIATE")
+            for table, definition in {
+                "ticket_drafts": """draft_id TEXT PRIMARY KEY, order_id TEXT,
+                    item_id TEXT, product_name TEXT, category TEXT NOT NULL,
+                    subject TEXT NOT NULL, customer_message TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, ticket_id TEXT""",
+                "tickets": """ticket_id TEXT PRIMARY KEY, draft_id TEXT NOT NULL UNIQUE,
+                    order_id TEXT, item_id TEXT, product_name TEXT, category TEXT NOT NULL,
+                    subject TEXT NOT NULL, customer_message TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL""",
+            }.items():
+                columns = db.execute(f"PRAGMA table_info({table})").fetchall()
+                if columns and "item_id" not in {c["name"] for c in columns}:
+                    # M2 migration: preserve existing rows and make order_id nullable.
+                    db.execute(f"ALTER TABLE {table} RENAME TO {table}_m2")
+                    db.execute(f"CREATE TABLE {table} ({definition})")
+                    names = ", ".join(c["name"] for c in columns)
+                    db.execute(f"INSERT INTO {table} ({names}) SELECT {names} FROM {table}_m2")
+                    db.execute(f"DROP TABLE {table}_m2")
+                else:
+                    db.execute(f"CREATE TABLE IF NOT EXISTS {table} ({definition})")
+            db.execute("""CREATE TABLE IF NOT EXISTS pending_order_selections (
+                selection_id TEXT PRIMARY KEY, message TEXT NOT NULL,
+                extraction TEXT NOT NULL, candidates TEXT NOT NULL, created_at INTEGER NOT NULL
+            )""")
+
+    def save_selection(self, message: str, extraction: TicketExtraction,
+                       candidates: list[OrderCandidate]) -> OrderSelection:
+        selection = OrderSelection(selection_id=str(uuid4()), candidates=candidates)
+        with self._connection() as db:
+            db.execute("DELETE FROM pending_order_selections WHERE created_at < ?",
+                       (int(time.time()) - DRAFT_TTL_SECONDS,))
+            db.execute("INSERT INTO pending_order_selections VALUES (?, ?, ?, ?, ?)",
+                       (selection.selection_id, message, extraction.model_dump_json(),
+                        json.dumps([c.model_dump() for c in candidates]), int(time.time())))
+        return selection
+
+    def take_selection(self, selection_id: str, item_id: str):
+        """Consume a valid selection once; reject tampered and expired IDs."""
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM pending_order_selections WHERE selection_id=?",
+                             (selection_id,)).fetchone()
+            if row is None or int(time.time()) - row["created_at"] > DRAFT_TTL_SECONDS:
+                raise DraftUnavailable("Order selection unavailable or expired.")
+            candidates = [OrderCandidate.model_validate(c) for c in json.loads(row["candidates"])]
+            chosen = next((c for c in candidates if c.item_id == item_id), None)
+            if chosen is None:
+                raise DraftUnavailable("Choose an item from the displayed orders.")
+            db.execute("DELETE FROM pending_order_selections WHERE selection_id=?", (selection_id,))
+            return row["message"], TicketExtraction.model_validate_json(row["extraction"]), chosen
 
     @contextmanager
     def _connection(self):
@@ -54,18 +84,18 @@ class TicketStore:
             with db:
                 yield db
 
-    def save_draft(self, *, order_id: str, category: str, subject: str,
-                   customer_message: str) -> TicketPreview:
+    def save_draft(self, *, order_id: str | None, category: str, subject: str,
+                   customer_message: str, item_id: str | None = None, product_name: str | None = None) -> TicketPreview:
         draft_id = str(uuid4())
         with self._connection() as db:
             db.execute(
                 """INSERT INTO ticket_drafts
-                   (draft_id, order_id, category, subject, customer_message, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (draft_id, order_id, category, subject, customer_message, int(time.time())),
+                   (draft_id, order_id, category, subject, customer_message, created_at, item_id, product_name)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (draft_id, order_id, category, subject, customer_message, int(time.time()), item_id, product_name),
             )
         return TicketPreview(
-            draft_id=draft_id, order_id=order_id,
+            draft_id=draft_id, order_id=order_id, item_id=item_id, product_name=product_name,
             category=category, subject=subject,
             customer_message=customer_message,
         )
@@ -94,10 +124,10 @@ class TicketStore:
             db.execute(
                 """INSERT INTO tickets
                    (ticket_id, draft_id, order_id, category, subject,
-                    customer_message, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    customer_message, created_at, item_id, product_name)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (ticket_id, draft_id, draft["order_id"], draft["category"],
-                 draft["subject"], draft["customer_message"], int(time.time())),
+                 draft["subject"], draft["customer_message"], int(time.time()), draft["item_id"], draft["product_name"]),
             )
             db.execute(
                 "UPDATE ticket_drafts SET status='confirmed', ticket_id=? WHERE draft_id=?",
@@ -126,7 +156,7 @@ class TicketStore:
     @staticmethod
     def _ticket(row: sqlite3.Row) -> TicketResult:
         return TicketResult(
-            ticket_id=row["ticket_id"], order_id=row["order_id"],
+            ticket_id=row["ticket_id"], order_id=row["order_id"], item_id=row["item_id"], product_name=row["product_name"],
             category=row["category"], subject=row["subject"],
             customer_message=row["customer_message"], status=row["status"],
         )

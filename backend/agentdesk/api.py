@@ -1,6 +1,6 @@
 """FastAPI endpoints for the AgentDesk AI portfolio prototype.
 
-Only synthetic records are exposed; no accounts, logins or mutation endpoints.
+Only synthetic records are exposed; no accounts or logins; ticket creation is synthetic and explicitly confirmed.
 Never provide hosted model keys to browser clients.
 """
 import os
@@ -21,8 +21,8 @@ load_dotenv()
 
 app = FastAPI(
     title="AgentDesk AI API",
-    description="Read-only, synthetic-data customer-support investigation demo",
-    version="0.4.0",
+    description="Synthetic customer-support investigation and ticket workflow demo",
+    version="0.4.1",
 )
 allowed_origins = [
     origin.strip()

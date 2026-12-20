@@ -13,3 +13,28 @@ test('prompt chaining stages are named for the inspector', () => {
   assert.equal(getStageLabel('ticket_validation'), 'Ticket validation')
   assert.equal(getStageLabel('ticket_confirmation'), 'Customer confirmation')
 })
+
+test('order discovery pauses before drafting and exposes trace steps', () => {
+  assert.equal(getChatStatusInfo('ticket_awaiting_order_selection').tone, 'warning')
+  assert.equal(getStageLabel('order_discovery'), 'Customer order discovery')
+  assert.equal(getStageLabel('order_selection'), 'Customer order selection')
+})
+
+test('order selection posts only opaque selection and item IDs with the display message', async () => {
+  const { sendChat } = await import('./api.js')
+  const original = globalThis.fetch
+  try {
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, '/api/chat')
+      const payload = JSON.parse(options.body)
+      assert.equal(payload.order_selection_id, 'selection-id')
+      assert.equal(payload.selected_item_id, 'ORD-1003-1')
+      assert.equal(payload.ticket_action, null)
+      return new Response(JSON.stringify({ status: 'ticket_awaiting_confirmation' }), {headers: {'content-type': 'application/json'}})
+    }
+    assert.equal((await sendChat('Select purchase', null, null, null,
+      {selection_id: 'selection-id', item_id: 'ORD-1003-1'})).status, 'ticket_awaiting_confirmation')
+  } finally {
+    globalThis.fetch = original
+  }
+})

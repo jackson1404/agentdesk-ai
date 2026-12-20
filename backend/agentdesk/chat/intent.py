@@ -17,7 +17,7 @@ Return ONLY one JSON object with exactly these keys:
  "order_id":"ORD-1001 or null","confidence":0.0}
 Use a JSON null when the order ID is missing, not the string "null".
 Use shipment_investigation for order tracking, delivery, missing packages or delays.
-Use support_ticket for requests to open tickets or complaints.
+Use support_ticket for explicit ticket/complaint requests and damaged products, login/account problems, or payment complaints. Explicit ticket requests take priority over other topics.
 Use return_request for returns, refunds or eligibility.
 Use general for greetings and simple capability questions.
 Use unknown if the request cannot safely be classified.
@@ -40,9 +40,11 @@ def mock_classification(message: str) -> IntentClassification:
     lower = message.lower()
     ids = explicit_order_ids(message)
 
-    if re.search(r"\b(return|returning|refund|exchange)\b", lower):
+    if re.search(r"\b(ticket|complaint|complain|contact support)\b", lower):
+        intent = "support_ticket"
+    elif re.search(r"\b(return|returning|refund|exchange)\b", lower):
         intent = "return_request"
-    elif re.search(r"\b(ticket|complaint|complain|contact support)\b", lower):
+    elif re.search(r"\b(damaged|broken|defective|cannot log in(?:to)?|can.t log in(?:to)?|login|password|charged twice)\b", lower):
         intent = "support_ticket"
     elif ids or re.search(
         r"\b(order|delivery|delivered|shipment|shipping|package|parcel|"

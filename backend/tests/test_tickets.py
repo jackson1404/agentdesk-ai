@@ -44,7 +44,7 @@ def test_ticket_prompt_chain_prepares_draft_but_does_not_create_ticket(tmp_path)
     assert data["created_ticket"] is None
     assert [e["stage"] for e in data["trace"]] == [
         "request_validation", "intent_classification", "workflow_dispatch",
-        "ticket_extraction", "ticket_validation", "ticket_draft",
+        "ticket_extraction", "order_discovery", "ticket_validation", "ticket_draft",
         "ticket_draft_storage",
     ]
     with sqlite3.connect(tmp_path / "tickets.sqlite3") as db:
@@ -89,7 +89,8 @@ def test_missing_issue_information_asks_for_clarification(tmp_path):
 
 def test_missing_order_id_and_unknown_order():
     missing = draft("My parcel is delayed. Please open a support ticket.")
-    assert missing["status"] == "needs_clarification"
+    assert missing["status"] == "ticket_awaiting_order_selection"
+    assert missing["order_selection"]["candidates"]
     unknown = draft("My order ORD-9999 is delayed. Please create a ticket.")
     assert unknown["status"] == "needs_clarification"
 

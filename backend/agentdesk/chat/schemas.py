@@ -4,16 +4,18 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agentdesk.schemas import ShipmentEvidence
-from agentdesk.tickets.schemas import TicketPreview, TicketResult
+from agentdesk.tickets.schemas import OrderSelection, TicketPreview, TicketResult
 
 Intent = Literal["shipment_investigation", "support_ticket", "return_request", "general", "unknown"]
 ChatStatus = Literal[
     "draft_ready", "needs_clarification", "needs_review", "timeout_error",
-    "model_unavailable", "not_implemented", "ticket_awaiting_confirmation", "ticket_created", "ticket_cancelled",
+    "model_unavailable", "not_implemented", "ticket_awaiting_confirmation", "ticket_created", "ticket_cancelled", "ticket_awaiting_order_selection",
 ]
 
 
 class ChatRequest(BaseModel):
+    order_selection_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", max_length=36)
+    selected_item_id: str | None = Field(default=None, pattern=r"^ORD-[A-Za-z0-9-]+$", max_length=48)
     ticket_action: Literal["confirm", "cancel"] | None = None
     ticket_draft_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", max_length=36)
     message: str = Field(min_length=1, max_length=1000)
@@ -59,6 +61,7 @@ class ChatResponse(BaseModel):
     classification_provider: str | None = None
     draft_provider: str | None = None
     extraction_provider: str | None = None
+    order_selection: OrderSelection | None = None
     ticket_preview: TicketPreview | None = None
     created_ticket: TicketResult | None = None
     is_ai_draft: bool = False
