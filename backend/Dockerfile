@@ -16,7 +16,9 @@ CMD ["uvicorn", "agentdesk.api:app", "--host", "0.0.0.0", "--port", "8000", "--r
 
 FROM base AS production
 COPY . .
-RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser \
+    && mkdir -p /app/runtime \
+    && chown appuser:appuser /app/runtime
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "agentdesk.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

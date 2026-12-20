@@ -2,7 +2,7 @@
 
 **React + Vite (JavaScript), Python/FastAPI, Docker Compose, structured intent routing and synthetic business tools.**
 
-> **Product Milestone 1: Unified Chat + Intent Routing.** The chat UI, strict intent classification contract, deterministic workflow dispatch, shipment investigation and Run Inspector are implemented. Other workflows are roadmap items, not active agents.
+> **Milestones 1–2: Unified Chat + Routing + Support Ticket Prompt Chaining.** The existing shipment workflow is preserved. Support-ticket requests now extract, validate, draft and ask for explicit customer confirmation before creating a synthetic ticket. Returns, orchestration and other patterns remain future milestones.
 
 ## Quick start: Docker
 
@@ -20,11 +20,12 @@ Test end-to-end in **mock mode** (default) with:
 
 - `Why is my order ORD-1001 delayed?` → shipment, order and carrier lookup, deterministic draft.
 - `Where is my package?` → clarification (order ID missing), no business tool calls.
-- `Please create a support ticket` → classified correctly, but the feature is not implemented yet.
+- `My order ORD-1001 is delayed. Please create a support ticket.` → preview with Confirm & create / Cancel buttons; nothing is created until confirmation.
+- `Please create a support ticket` → asks for an order ID and issue details.
 - `Can I return ORD-1003?` → classified correctly, but no return or refund action is performed.
 - `Why is ORD-1004 delayed?` → no verified reason, `needs_review` status only (no human-review queue).
 
-See [Milestone 1 architecture and test guide](docs/milestone-1-chat.md).
+See [Milestone 1 architecture and test guide](docs/milestone-1-chat.md) and [Milestone 2 ticket chaining guide](docs/milestone-2-tickets.md).
 
 **Production-style local run:** stop dev with `docker compose -f compose.dev.yaml down`, then run `docker compose up --build -d` and open http://localhost:8080. Nginx serves React and proxies `/api` to the internal FastAPI container. See [Docker documentation](docs/docker.md).
 
@@ -37,8 +38,8 @@ LLM_MODE=mock
 ```
 
 - `mock`: deterministic **rule-based** intent classification and draft template, with **no AI inference**. Used in tests.
-- `hybrid`: Cloudflare Workers AI for **intent classification and response drafting**. The configured Azure OpenAI provider is reserved for future complex tasks (orchestration/evaluation), which are **not yet invoked**. Only use Cloudflare with an eligible, authorized account.
-- `azure`: routes **both currently active tasks** to the configured authorized Azure deployment. May incur paid usage.
+- `hybrid`: Cloudflare Workers AI for **intent classification, ticket extraction, ticket subject drafting, and shipment response drafting**. The configured Azure OpenAI provider is reserved for future complex tasks (orchestration/evaluation), which are **not yet invoked**. Only use Cloudflare with an eligible, authorized account.
+- `azure`: routes **all active LLM tasks** to the configured authorized Azure deployment. May incur paid usage.
 - `cloudflare`: routes both tasks to Cloudflare.
 
 The verified Azure v1 adapter reads `OPENAI_BASE_URL`, `OPENAI_MODEL_NAME`, and `OPENAI_API_KEY` from the backend environment. Cloudflare uses `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_MODEL`. Keep credentials out of frontend files and Git history. Live Cloudflare integration still needs account-authorized acceptance testing. A provider failure does **not** silently escalate to Azure.
@@ -52,7 +53,8 @@ React Chat
    -> Strict Pydantic classification validation
    -> Python dispatcher
       -> shipment_investigation: existing deterministic shipment lookup
-      -> support_ticket/return_request: unavailable (no side effects)
+      -> support_ticket: extract -> validate -> draft -> customer confirms -> SQLite ticket
+      -> return_request: unavailable (no side effects)
       -> general/unknown: information or clarification
    -> Verified evidence gate (shipment only)
    -> ModelRouter for response_draft (if evidence sufficient)
@@ -62,7 +64,7 @@ React Chat
 
 All data is synthetic. `review_required` is **a status flag, not a real human-approval queue**.
 
-The frontend keeps an ephemeral conversation and an optional last synthetic order ID **in memory within the current browser tab only**. There is no database, durable conversation storage or authenticated user context. Only one order is handled per request.
+The frontend keeps an ephemeral conversation and optional last synthetic order ID **in memory within the current browser tab only**. Synthetic ticket drafts and confirmed tickets are persisted separately in a local SQLite database on the `ticket_data` Docker volume. There is **no authenticated user context, durable chat history, or real customer service integration**. The ticket approval token is for this local demonstration only.
 
 ## Project structure
 
@@ -76,6 +78,7 @@ agentdesk-ai/
 │   │   │   ├── intent.py            # Intent classifier and mock rules
 │   │   │   └── service.py           # Validated dispatch and trace
 │   │   ├── llm/                     # ModelRouter, Azure, Cloudflare, mock
+│   │   ├── tickets/                 # Extract, validate, draft, SQLite confirmation
 │   │   ├── services/                # Existing shipment and support logic
 │   │   └── tools/                   # Synthetic read-only business data
 │   ├── data/                        # Orders, carriers and warehouses
@@ -102,4 +105,4 @@ docker compose -f compose.dev.yaml exec frontend npm test
 
 CI also builds the Vite frontend and both Docker images. Tests use fake or mock model providers and **never spend real-model quota**.
 
-**Not production hardened:** the demo has no user authentication, rate limiting, external customer integration, real human review or persisted history. See [security](SECURITY.md) and [roadmap](docs/roadmap.md).
+**Not production hardened:** the demo has no user authentication, rate limiting, external customer integration, real human review or persisted chat history. Ticket records are local synthetic demonstration data. See [security](SECURITY.md) and [roadmap](docs/roadmap.md).

@@ -28,6 +28,7 @@ export function RunInspector({ run, onClose }) {
           <div className="inspector-stats">
             <Stat label="Intent classifier" value={run.classification_provider} />
             <Stat label="Draft model" value={run.draft_provider || 'Not called'} />
+            <Stat label="Ticket extraction" value={run.extraction_provider || 'Not called'} />
             <Stat label="Order" value={run.order_id} />
             <Stat label="Review flag" value={run.review_required ? 'Required' : 'No'} />
           </div>
@@ -47,6 +48,21 @@ export function RunInspector({ run, onClose }) {
               </li>
             ))}
           </ol>
+          {run.ticket_preview && (
+            <div className="inspector-evidence">
+              <h3>Pending ticket draft</h3>
+              <Stat label="Draft ID" value={run.ticket_preview.draft_id.slice(0, 8)} />
+              <Stat label="Category" value={run.ticket_preview.category.replaceAll("_", " ")} />
+              <Stat label="Subject" value={run.ticket_preview.subject} />
+            </div>
+          )}
+          {run.created_ticket && (
+            <div className="inspector-evidence">
+              <h3>Confirmed demo ticket</h3>
+              <Stat label="Ticket ID" value={run.created_ticket.ticket_id} />
+              <Stat label="Status" value={run.created_ticket.status} />
+            </div>
+          )}
           {run.evidence && (
             <div className="inspector-evidence">
               <h3>Verified evidence</h3>
