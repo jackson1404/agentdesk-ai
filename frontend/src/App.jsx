@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchHealth, sendChat } from './api'
 import { ChatMessage } from './features/chat/ChatMessage'
 import { RunInspector } from './features/execution/RunInspector'
+import { applyTheme, getInitialTheme, nextTheme } from './theme'
 
 const PROMPTS = [
   { icon: '📦', title: 'Track an order', text: 'Why is my order ORD-1001 delayed?' },
@@ -26,6 +27,7 @@ function Brand() {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(getInitialTheme)
   const [health, setHealth] = useState(null)
   const [messages, setMessages] = useState([WELCOME])
   const [text, setText] = useState('')
@@ -37,6 +39,10 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const bottomRef = useRef(null)
+
+  useEffect(() => {
+    applyTheme(theme)
+  }, [theme])
 
   useEffect(() => {
     let mounted = true
@@ -135,6 +141,16 @@ export default function App() {
             <button className="mobile-new-chat" onClick={newChat} disabled={loading} aria-label="New conversation">+ New</button>
             <span className={'connection' + (health ? ' connected' : '')}>{health ? '● API connected' : '○ API offline'}</span>
             <span className="environment-label">{health?.inference_mode ?? 'unknown'} inference</span>
+            <button
+              className="theme-toggle"
+              type="button"
+              onClick={() => setTheme(current => nextTheme(current))}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            >
+              <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+              <span className="theme-toggle-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
             <button className="inspector-toggle" onClick={() => setInspectorOpen(v => !v)} aria-expanded={inspectorOpen} aria-controls="run-inspector">
               {inspectorOpen ? 'Hide trace' : 'Show trace'}
             </button>
