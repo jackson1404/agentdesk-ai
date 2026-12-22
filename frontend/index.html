@@ -6,6 +6,20 @@
     <meta name="theme-color" content="#0b1220" />
     <meta name="description" content="AgentDesk AI — an engineering-focused support workflow prototype." />
     <title>AgentDesk AI | Support Operations</title>
+    <script>
+      (() => {
+        try {
+          const storedTheme = localStorage.getItem('agentdesk-theme')
+          const theme = storedTheme === 'light' ? 'light' : 'dark'
+          document.documentElement.dataset.theme = theme
+          document.documentElement.style.colorScheme = theme
+          document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0b1220' : '#f3f6fb'
+        } catch {
+          document.documentElement.dataset.theme = 'dark'
+          document.documentElement.style.colorScheme = 'dark'
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
