@@ -1,0 +1,11 @@
+{
+  "shipment_delay": {
+    "topic": "shipment_delay",
+    "guidance": [
+      "Continue monitoring the shipment for updated tracking information",
+      "Request a support review if the shipment remains delayed after the policy waiting period"
+    ],
+    "escalation_after_days": 7,
+    "source": "synthetic_support_policy"
+  }
+}

@@ -23,11 +23,15 @@ class MockProvider:
         try:
             payload = json.loads(user_prompt)
             evidence = payload["evidence"]
-            return (
+            response = (
                 f"Order {evidence['order_id']} is delayed due to "
                 f"{evidence['delay_reason']}. This information comes from "
                 f"the {evidence['source']} record."
             )
+            policy = payload.get("policy")
+            if isinstance(policy, dict) and policy.get("guidance"):
+                response += f" {policy['guidance'][0].rstrip('.')}."
+            return response
         except (ValueError, KeyError, TypeError) as exc:
             raise ProviderError("Mock provider requires structured evidence") from exc
 

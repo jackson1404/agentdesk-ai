@@ -36,10 +36,16 @@ def test_chat_shipment_uses_real_existing_tools_and_mock_draft():
     assert data["draft_provider"] == "mock"
     assert data["is_ai_draft"] is False
     assert data["evidence"]["delay_reason"] == "Distribution center delay"
+    assert data["policy_evidence"]["status"] == "resolved"
+    assert data["policy_evidence"]["escalation_after_days"] == 7
     assert [s["stage"] for s in data["trace"]] == [
         "request_validation", "intent_classification", "workflow_dispatch",
-        "order_lookup", "carrier_lookup", "response_draft",
+        "parallel_dispatch", "shipment_evidence_worker", "order_lookup",
+        "carrier_lookup", "support_policy_worker", "parallel_aggregation",
+        "response_draft",
     ]
+    workers = {s["worker"] for s in data["trace"] if s["worker"]}
+    assert workers == {"shipment_evidence", "support_policy"}
     assert data["request_id"]
 
 
@@ -95,6 +101,7 @@ def test_unverified_evidence_skips_llm_draft():
     assert data["status"] == "needs_review"
     assert data["review_required"] is True
     assert data["draft_provider"] is None
+    assert data["policy_evidence"]["status"] == "resolved"
     assert data["trace"][-1]["outcome"] == "skipped"
 
 
