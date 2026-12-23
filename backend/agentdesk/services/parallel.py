@@ -1,12 +1,14 @@
 """Bounded parallel workers for independent shipment-support evidence."""
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
+import os
 from time import perf_counter
 from typing import Any, Callable, Literal
 
 from agentdesk.schemas import PolicyEvidence, ShipmentEvidence
 from agentdesk.services.policy import lookup_support_policy, unavailable_policy
 from agentdesk.services.shipment import investigate_shipment
+from agentdesk.rag.retriever import configured_retrieval, rag_unavailable
 from agentdesk.tools.synthetic import SyntheticOrderTools
 
 DEFAULT_WORKER_TIMEOUT_SECONDS = 5.0
@@ -43,10 +45,27 @@ def investigate_with_policy(
     order_id: str,
     tools: SyntheticOrderTools,
     timeout_seconds: float = DEFAULT_WORKER_TIMEOUT_SECONDS,
+    *,
+    question: str = "What is the shipment delay policy?",
 ) -> ParallelShipmentResult:
     """Run independent shipment and policy workers with one bounded deadline."""
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
+
+    mode = os.getenv("POLICY_MODE", "json")
+
+    def policy_task() -> PolicyEvidence:
+        if mode == "rag":
+            return configured_retrieval(question)
+        if mode == "json":
+            return lookup_support_policy("shipment_delay", tools.get_support_policy)
+        return unavailable_policy("shipment_delay", reason_code="invalid_policy_mode")
+
+    def policy_failure(reason: str, timed_out: bool = False) -> PolicyEvidence:
+        if mode == "rag":
+            return rag_unavailable(reason, timed_out)
+        return unavailable_policy("shipment_delay",
+                                  "timeout_error" if timed_out else "needs_review", reason)
 
     executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="agentdesk-worker")
     futures: dict[str, Future] = {
@@ -58,7 +77,7 @@ def investigate_with_policy(
         ),
         "support_policy": executor.submit(
             _timed,
-            lambda: lookup_support_policy("shipment_delay", tools.get_support_policy),
+            policy_task,
         ),
     }
 
@@ -84,17 +103,13 @@ def investigate_with_policy(
 
     policy_future = futures["support_policy"]
     if policy_future not in done:
-        policy = unavailable_policy(
-            "shipment_delay", "timeout_error", "policy_worker_timeout",
-        )
+        policy = policy_failure("policy_worker_timeout", timed_out=True)
         durations["support_policy"] = round(timeout_seconds * 1000)
     else:
         try:
             policy, durations["support_policy"] = policy_future.result()
         except Exception:
-            policy = unavailable_policy(
-                "shipment_delay", "needs_review", "policy_worker_error",
-            )
+            policy = policy_failure("policy_worker_error")
             durations["support_policy"] = 0
 
     return ParallelShipmentResult(

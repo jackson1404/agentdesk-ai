@@ -2,7 +2,7 @@
 
 **React + Vite (JavaScript), Python/FastAPI, Docker Compose, structured intent routing and synthetic business tools.**
 
-> **Milestones 1–3: Routing, Prompt Chaining and Parallelization.** Shipment requests now run independent evidence and support-policy workers in parallel before deterministic aggregation. Support-ticket requests still use sequential extraction, validation, drafting and explicit confirmation.
+> **Milestones 1–3.1: Routing, Prompt Chaining, Parallelization and Policy RAG.** Shipment requests run independent evidence and support-policy workers in parallel. The policy worker supports Jina embeddings and PostgreSQL/pgvector retrieval. Support-ticket requests still use sequential extraction, validation, drafting and explicit confirmation.
 
 ## Quick start: Docker
 
@@ -70,6 +70,8 @@ Milestone 2.1 adds product/date/order discovery, explicit purchased-item selecti
 The frontend keeps an ephemeral conversation and optional last synthetic order ID **in memory within the current browser tab only**. Short-lived pending order selections, synthetic ticket drafts and confirmed tickets are persisted separately in a local SQLite database on the `ticket_data` Docker volume. There is **no authenticated user context, durable chat history, or real customer service integration**. The ticket approval token is for this local demonstration only.
 
 Milestone 2.2 separates semantic extraction (live model) from typed validation and deterministic purchase search. See [semantic extraction design and test inputs](docs/milestone-2-2-semantic-extraction.md). Milestone 3 adds bounded parallel shipment and policy workers without giving an LLM business authority; see [parallelization design and tests](docs/milestone-3-parallelization.md). Project-wide engineering guidelines are in [AGENTS.md](AGENTS.md).
+
+Milestone 3.1 adds four versioned synthetic company policy documents, a Jina embedding adapter, a PostgreSQL/pgvector corpus, and an explicit ingestion command. See [Policy RAG setup and verification](docs/milestone-3-1-policy-rag.md). The default `POLICY_MODE=json` keeps offline demos working; use `POLICY_MODE=rag` after configuring Jina and ingesting the policies. Ticket records stay in SQLite.
 
 ## Project structure
 
