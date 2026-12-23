@@ -22,7 +22,7 @@ flowchart TD
     Dispatcher -->|"return"| Unavailable["Not implemented; no action"]
     Dispatcher -->|"unknown / general"| Clarify["Clarification or information"]
     Shipment --> Tools["Read-only order/carrier/warehouse tools"]
-    Policy --> PolicyData["Read-only synthetic support policy"]
+    Policy --> PolicyData["JSON fixture or Jina + pgvector policy retrieval"]
     Tools --> Gate{"Both required results verified?"}
     PolicyData --> Gate
     Gate -->|"yes"| Draft["ModelRouter: response_draft"]
@@ -45,6 +45,8 @@ In the **development** Docker setup, Vite forwards `/api` to `backend:8000`; in 
 3. **Parallel shipment assistance**: a bounded Python coordinator runs the existing shipment investigation and synthetic support-policy lookup as two independent, read-only workers.
 4. **Deterministic aggregation**: Python validates both typed results. A timeout, exception, missing reason or invalid policy fails closed and skips the drafting model.
 5. **Response drafting**: once both results are sufficient, `ModelRouter` routes `response_draft` to mock, Cloudflare or Azure depending on `LLM_MODE`. No agent chooses its own tools.
+
+Milestone 3.1 adds an independent ingestion pipeline for the policy corpus. In RAG mode the policy worker embeds the question with Jina, searches active shipment chunks by cosine similarity, and includes validated passages and their source metadata in the existing aggregate. No extra drafting model call is required. Return, order and product documents are indexed for future use; those new policy routes are not enabled.
 
 In hybrid mode, **intent classification**, **ticket information extraction**, **focused-worker ticket subject drafting**, and **shipment response drafting** go to Cloudflare. Future complex reasoning/orchestration/evaluation tasks are configured for Azure but are not yet executed.
 

@@ -24,6 +24,7 @@ export function getStageLabel(stage) {
     parallel_dispatch: 'Parallel worker dispatch',
     shipment_evidence_worker: 'Shipment evidence worker',
     support_policy_worker: 'Support policy worker',
+    policy_retrieval: 'Policy RAG retrieval',
     parallel_aggregation: 'Evidence aggregation',
     order_lookup: 'Order lookup',
     carrier_lookup: 'Carrier lookup',

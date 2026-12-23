@@ -8,6 +8,18 @@ jobs:
   backend:
     name: Python API and workflow tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: agentdesk_test
+          POSTGRES_USER: agentdesk
+          POSTGRES_PASSWORD: test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agentdesk -d agentdesk_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -23,6 +35,8 @@ jobs:
       - name: Run API and workflow tests (mock mode; no API keys)
         env:
           LLM_MODE: mock
+          POLICY_MODE: json
+          RAG_TEST_DATABASE_URL: postgresql://agentdesk:test_only@localhost:5432/agentdesk_test
         run: python -m pytest -q
 
   frontend:
