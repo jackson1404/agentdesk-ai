@@ -16,6 +16,14 @@ export function ChatMessage({ message, onInspect, canAct, canSelect, onSelect, o
           {message.error && <span className="message-status warning">Request failed</span>}
         </div>
         <p>{message.content}</p>
+        {!message.run?.review_required && message.run?.policy_evidence?.retrieved_chunks?.length > 0 && (
+          <details className="json-details">
+            <summary>Retrieved policy references</summary>
+            {message.run.policy_evidence.retrieved_chunks.map(chunk => (
+              <p key={chunk.id}>{chunk.policy_id} · {chunk.title} · v{chunk.version}</p>
+            ))}
+          </details>
+        )}
         {message.run?.order_selection && (
           <div className="ticket-preview" aria-label="Select purchased item">
             <span className="ticket-preview-heading">Choose the affected purchase</span>

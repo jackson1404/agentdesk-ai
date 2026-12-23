@@ -2,6 +2,7 @@
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
+from agentdesk.rag.schemas import PolicyHit
 
 
 class ShipmentEvidence(BaseModel):
@@ -26,11 +27,14 @@ class ShipmentEvidence(BaseModel):
 class PolicyEvidence(BaseModel):
     status: Literal["resolved", "needs_review", "timeout_error"]
     topic: Literal["shipment_delay"]
-    guidance: list[Annotated[str, Field(min_length=1, max_length=240)]] = Field(
+    guidance: list[Annotated[str, Field(min_length=1, max_length=1200)]] = Field(
         default_factory=list, max_length=5,
     )
     escalation_after_days: int | None = Field(default=None, ge=1, le=30)
-    source: Literal["synthetic_support_policy"] | None = None
+    source: Literal["synthetic_support_policy", "pgvector"] | None = None
+    retrieval_mode: Literal["json", "rag"] = "json"
+    embedding_model: str | None = None
+    retrieved_chunks: list[PolicyHit] = Field(default_factory=list, max_length=5)
     review_required: bool = True
     reason_code: str | None = None
 
@@ -39,7 +43,12 @@ class PolicyEvidence(BaseModel):
         if self.status == "resolved":
             if not self.guidance or not self.source or self.review_required:
                 raise ValueError("Resolved policies need guidance, a source and no review flag")
-        elif self.guidance or self.source is not None or not self.review_required:
+            if self.retrieval_mode == "rag" and (
+                self.source != "pgvector" or not self.embedding_model or not self.retrieved_chunks
+                or self.guidance != [chunk.content for chunk in self.retrieved_chunks]
+            ):
+                raise ValueError("RAG guidance must be backed by its retrieved policy chunks")
+        elif self.guidance or self.source is not None or self.retrieved_chunks or not self.review_required:
             raise ValueError("Unresolved policies must not expose unverified guidance")
         return self
 

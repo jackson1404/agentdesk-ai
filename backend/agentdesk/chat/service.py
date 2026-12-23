@@ -228,11 +228,22 @@ def answer_chat(
     trace.append(TraceEvent(
         stage="support_policy_worker",
         outcome="success" if result.policy_evidence.status == "resolved" else "error",
-        detail=f"Policy worker completed with {result.policy_evidence.status}",
+        detail=(f"Policy worker ({result.policy_evidence.retrieval_mode}) completed with "
+                f"{result.policy_evidence.status}"),
         parallel_group=PARALLEL_GROUP,
         worker="support_policy",
         duration_ms=policy_duration,
     ))
+    if result.policy_evidence.retrieval_mode == "rag":
+        trace.append(TraceEvent(
+            stage="policy_retrieval",
+            outcome="success" if result.policy_evidence.status == "resolved" else "error",
+            detail=(f"Retrieved {len(result.policy_evidence.retrieved_chunks)} approved policy sections"
+                    if result.policy_evidence.status == "resolved"
+                    else f"Policy retrieval unavailable: {result.policy_evidence.reason_code}"),
+            provider=result.policy_evidence.embedding_model,
+            parallel_group=PARALLEL_GROUP, worker="support_policy",
+        ))
     trace.append(TraceEvent(
         stage="parallel_aggregation",
         outcome="error" if result.review_required else "success",

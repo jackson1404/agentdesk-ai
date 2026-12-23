@@ -89,7 +89,22 @@ export function RunInspector({ run, onClose }) {
               <h3>Support policy evidence</h3>
               <Stat label="Status" value={run.policy_evidence.status.replaceAll('_', ' ')} />
               <Stat label="Source" value={run.policy_evidence.source || 'Not verified'} />
-              <Stat label="Waiting period" value={run.policy_evidence.escalation_after_days ? `${run.policy_evidence.escalation_after_days} days` : 'Not verified'} />
+              <Stat label="Retrieval mode" value={run.policy_evidence.retrieval_mode || 'json'} />
+              {run.policy_evidence.retrieval_mode === 'rag' ? (
+                <>
+                  <Stat label="Embedding model" value={run.policy_evidence.embedding_model} />
+                  <Stat label="Reason code" value={run.policy_evidence.reason_code || 'None'} />
+                  {(run.policy_evidence.retrieved_chunks || []).map(chunk => (
+                    <details className="json-details" key={chunk.id}>
+                      <summary>{chunk.policy_id} · {chunk.title} · {chunk.similarity.toFixed(3)}</summary>
+                      <p>{chunk.filename} · v{chunk.version}</p>
+                      <p>{chunk.content}</p>
+                    </details>
+                  ))}
+                </>
+              ) : (
+                <Stat label="Waiting period" value={run.policy_evidence.escalation_after_days ? `${run.policy_evidence.escalation_after_days} days` : 'Not verified'} />
+              )}
               <Stat label="Guidance items" value={run.policy_evidence.guidance?.length || 0} />
             </div>
           )}

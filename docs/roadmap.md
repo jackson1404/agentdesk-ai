@@ -10,6 +10,7 @@ The existing shipment investigation and Docker services are the completed **tech
 | M2.1 | Discover purchases and select order items; general support | Entity resolution + minimal selection state | Implemented |
 | M2.2 | Interpret flexible complaint and purchase references | Semantic extraction + validated structured business search | Implemented |
 | M3 | Explain a shipment and safe next steps | Parallel shipment evidence + policy workers and deterministic aggregation | Implemented |
+| M3.1 | Retrieve approved shipment guidance from policy documents | Jina embeddings + pgvector + grounded drafting | Implemented (opt-in RAG) |
 | M4 | Investigate multi-order incidents | Orchestrator–Workers and aggregation | Planned |
 | M5 | Evaluate and revise drafts | Evaluator–Optimizer with bounded iterations | Planned |
 | M6 | Investigate complex shipments dynamically | Bounded autonomous tool selection + HITL | Planned |

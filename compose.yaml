@@ -10,6 +10,8 @@ services:
     environment:
       LLM_MODE: ${LLM_MODE:-mock}
       TICKET_DB_PATH: /app/runtime/tickets.sqlite3
+      POLICY_MODE: ${POLICY_MODE:-json}
+      RAG_DATABASE_URL: ${RAG_DATABASE_URL:-postgresql://agentdesk:agentdesk_demo@postgres:5432/agentdesk}
     expose:
       - "8000"
     volumes:
@@ -29,6 +31,23 @@ services:
     networks:
       - internal
 
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: agentdesk
+      POSTGRES_USER: agentdesk
+      POSTGRES_PASSWORD: ${RAG_POSTGRES_PASSWORD:-agentdesk_demo}
+    volumes:
+      - policy_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentdesk -d agentdesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - internal
+
   frontend:
     build:
       context: ./frontend
@@ -44,6 +63,7 @@ services:
 
 volumes:
   ticket_data:
+  policy_data:
 
 networks:
   internal:

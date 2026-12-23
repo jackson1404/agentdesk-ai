@@ -12,4 +12,5 @@ test('trace events keep user-readable names', () => {
   assert.equal(getStageLabel('carrier_lookup'), 'Carrier lookup')
   assert.equal(getStageLabel('parallel_dispatch'), 'Parallel worker dispatch')
   assert.equal(getStageLabel('support_policy_worker'), 'Support policy worker')
+  assert.equal(getStageLabel('policy_retrieval'), 'Policy RAG retrieval')
 })
