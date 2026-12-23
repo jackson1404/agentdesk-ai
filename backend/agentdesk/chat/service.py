@@ -7,6 +7,7 @@ from agentdesk.chat.intent import (
 from agentdesk.chat.schemas import ChatRequest, ChatResponse, TraceEvent
 from agentdesk.llm.providers import ProviderError
 from agentdesk.llm.router import ModelRouter
+from agentdesk.services.parallel import PARALLEL_GROUP
 from agentdesk.services.support import answer_shipment
 from agentdesk.tools.synthetic import SyntheticOrderTools
 from agentdesk.tickets.service import prepare_ticket, select_ticket_order
@@ -193,19 +194,56 @@ def answer_chat(
         )
 
     trace.append(TraceEvent(
-        stage="workflow_dispatch", outcome="success", detail="Shipment workflow selected"
+        stage="workflow_dispatch", outcome="success",
+        detail="Parallel shipment and policy workflow selected",
+    ))
+    trace.append(TraceEvent(
+        stage="parallel_dispatch", outcome="info",
+        detail="Started shipment evidence and support policy workers",
+        parallel_group=PARALLEL_GROUP,
     ))
     result = answer_shipment(request.message, order_id, tools, router)
 
+    shipment_duration = result.worker_durations_ms.get("shipment_evidence")
+    trace.append(TraceEvent(
+        stage="shipment_evidence_worker",
+        outcome=("error" if result.evidence.reason_code in {
+            "shipment_worker_error", "shipment_worker_timeout",
+        } else "success"),
+        detail=f"Shipment worker completed with {result.evidence.status}",
+        parallel_group=PARALLEL_GROUP,
+        worker="shipment_evidence",
+        duration_ms=shipment_duration,
+    ))
     for tool in result.evidence.tool_trace:
         trace.append(TraceEvent(
             stage=tool,
             outcome="error" if tool == "lookup_timeout" else "success",
             detail="Shipment business tool result",
+            parallel_group=PARALLEL_GROUP,
+            worker="shipment_evidence",
         ))
 
+    policy_duration = result.worker_durations_ms.get("support_policy")
+    trace.append(TraceEvent(
+        stage="support_policy_worker",
+        outcome="success" if result.policy_evidence.status == "resolved" else "error",
+        detail=f"Policy worker completed with {result.policy_evidence.status}",
+        parallel_group=PARALLEL_GROUP,
+        worker="support_policy",
+        duration_ms=policy_duration,
+    ))
+    trace.append(TraceEvent(
+        stage="parallel_aggregation",
+        outcome="error" if result.review_required else "success",
+        detail=("A required worker was unresolved; response failed closed"
+                if result.review_required
+                else "Validated shipment and policy evidence combined"),
+        parallel_group=PARALLEL_GROUP,
+    ))
+
     draft_provider = None
-    if result.evidence.status == "resolved":
+    if not result.review_required:
         draft_provider = router.select_route("response_draft")
         trace.append(TraceEvent(
             stage="response_draft",
@@ -227,6 +265,7 @@ def answer_chat(
         classification_provider=classifier_provider,
         draft_provider=draft_provider,
         is_ai_draft=result.is_ai_draft,
-        review_required=result.evidence.review_required,
+        review_required=result.review_required,
         evidence=result.evidence,
+        policy_evidence=result.policy_evidence,
     )

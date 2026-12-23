@@ -10,6 +10,7 @@ class SyntheticOrderTools:
         self.orders = self._load(data_dir / "orders.json")
         self.carriers = self._load(data_dir / "carrier_status.json")
         self.warehouse = self._load(data_dir / "warehouse_status.json")
+        self.support_policies = self._load(data_dir / "support_policies.json")
 
     @staticmethod
     def _load(path: Path) -> dict:
@@ -24,3 +25,6 @@ class SyntheticOrderTools:
 
     def get_warehouse(self, order_id: str) -> dict | None:
         return self.warehouse.get(order_id)
+
+    def get_support_policy(self, topic: str) -> dict | None:
+        return self.support_policies.get(topic)

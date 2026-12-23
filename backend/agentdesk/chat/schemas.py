@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from agentdesk.schemas import ShipmentEvidence
+from agentdesk.schemas import PolicyEvidence, ShipmentEvidence
 from agentdesk.tickets.schemas import OrderSelection, TicketPreview, TicketResult
 
 Intent = Literal["shipment_investigation", "support_ticket", "return_request", "general", "unknown"]
@@ -50,6 +50,9 @@ class TraceEvent(BaseModel):
     outcome: Literal["success", "error", "skipped", "info"]
     detail: str
     provider: str | None = None
+    parallel_group: str | None = None
+    worker: str | None = None
+    duration_ms: int | None = Field(default=None, ge=0)
 
 
 class ChatResponse(BaseModel):
@@ -67,4 +70,5 @@ class ChatResponse(BaseModel):
     is_ai_draft: bool = False
     review_required: bool = False
     evidence: ShipmentEvidence | None = None
+    policy_evidence: PolicyEvidence | None = None
     trace: list[TraceEvent] = Field(default_factory=list)

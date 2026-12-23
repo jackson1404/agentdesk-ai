@@ -44,6 +44,12 @@ export function RunInspector({ run, onClose }) {
                   <strong>{getStageLabel(event.stage)}</strong>
                   <p>{event.detail}</p>
                   {event.provider && <small>Provider: {event.provider}</small>}
+                  {event.worker && (
+                    <small className="parallel-worker-meta">
+                      Parallel worker: {event.worker.replaceAll('_', ' ')}
+                      {event.duration_ms != null ? ` · ${event.duration_ms} ms` : ''}
+                    </small>
+                  )}
                 </div>
               </li>
             ))}
@@ -76,6 +82,15 @@ export function RunInspector({ run, onClose }) {
               <Stat label="Source" value={run.evidence.source || 'Not verified'} />
               <Stat label="Delay reason" value={run.evidence.delay_reason || 'Not verified'} />
               <Stat label="Reason code" value={run.evidence.reason_code || 'None'} />
+            </div>
+          )}
+          {run.policy_evidence && (
+            <div className="inspector-evidence">
+              <h3>Support policy evidence</h3>
+              <Stat label="Status" value={run.policy_evidence.status.replaceAll('_', ' ')} />
+              <Stat label="Source" value={run.policy_evidence.source || 'Not verified'} />
+              <Stat label="Waiting period" value={run.policy_evidence.escalation_after_days ? `${run.policy_evidence.escalation_after_days} days` : 'Not verified'} />
+              <Stat label="Guidance items" value={run.policy_evidence.guidance?.length || 0} />
             </div>
           )}
           {run.review_required && (

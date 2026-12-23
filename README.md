@@ -2,7 +2,7 @@
 
 **React + Vite (JavaScript), Python/FastAPI, Docker Compose, structured intent routing and synthetic business tools.**
 
-> **Milestones 1–2: Unified Chat + Routing + Support Ticket Prompt Chaining.** The existing shipment workflow is preserved. Support-ticket requests now extract, validate, draft and ask for explicit customer confirmation before creating a synthetic ticket. Returns, orchestration and other patterns remain future milestones.
+> **Milestones 1–3: Routing, Prompt Chaining and Parallelization.** Shipment requests now run independent evidence and support-policy workers in parallel before deterministic aggregation. Support-ticket requests still use sequential extraction, validation, drafting and explicit confirmation.
 
 ## Quick start: Docker
 
@@ -19,6 +19,7 @@ docker compose -f compose.dev.yaml up --build -d
 Test end-to-end in **mock mode** (default) with:
 
 - `Why is my order ORD-1001 delayed?` → shipment, order and carrier lookup, deterministic draft.
+- `Why is ORD-1001 delayed and what can I do?` → parallel shipment evidence and synthetic support-policy lookup, then grounded aggregation.
 - `Where is my package?` → clarification (order ID missing), no business tool calls.
 - `My order ORD-1001 is delayed. Please create a support ticket.` → preview with Confirm & create / Cancel buttons; nothing is created until confirmation.
 - `Please create a support ticket` → asks for an order ID and issue details.
@@ -52,7 +53,7 @@ React Chat
    -> Intent classifier: Python rules in mock mode, hosted LLM otherwise
    -> Strict Pydantic classification validation
    -> Python dispatcher
-      -> shipment_investigation: existing deterministic shipment lookup
+      -> shipment_investigation: shipment evidence + support policy in parallel -> validated aggregation
       -> support_ticket: extract -> discover/select order (if needed) -> validate -> draft -> confirm -> SQLite
       -> return_request: unavailable (no side effects)
       -> general/unknown: information or clarification
@@ -68,7 +69,7 @@ Milestone 2.1 adds product/date/order discovery, explicit purchased-item selecti
 
 The frontend keeps an ephemeral conversation and optional last synthetic order ID **in memory within the current browser tab only**. Short-lived pending order selections, synthetic ticket drafts and confirmed tickets are persisted separately in a local SQLite database on the `ticket_data` Docker volume. There is **no authenticated user context, durable chat history, or real customer service integration**. The ticket approval token is for this local demonstration only.
 
-Milestone 2.2 separates semantic extraction (live model) from typed validation and deterministic purchase search. See [semantic extraction design and test inputs](docs/milestone-2-2-semantic-extraction.md). Project-wide engineering guidelines are in [AGENTS.md](AGENTS.md).
+Milestone 2.2 separates semantic extraction (live model) from typed validation and deterministic purchase search. See [semantic extraction design and test inputs](docs/milestone-2-2-semantic-extraction.md). Milestone 3 adds bounded parallel shipment and policy workers without giving an LLM business authority; see [parallelization design and tests](docs/milestone-3-parallelization.md). Project-wide engineering guidelines are in [AGENTS.md](AGENTS.md).
 
 ## Project structure
 
@@ -85,7 +86,7 @@ agentdesk-ai/
 │   │   ├── tickets/                 # Extract, validate, draft, SQLite confirmation
 │   │   ├── services/                # Existing shipment and support logic
 │   │   └── tools/                   # Synthetic read-only business data
-│   ├── data/                        # Orders, carriers and warehouses
+│   ├── data/                        # Orders, carriers, warehouses and support policy
 │   ├── tests/
 │   └── Dockerfile
 ├── frontend/

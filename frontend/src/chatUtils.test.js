@@ -10,4 +10,6 @@ test('clarification is not represented as a successful response', () => {
 test('trace events keep user-readable names', () => {
   assert.equal(getStageLabel('intent_classification'), 'Intent classification')
   assert.equal(getStageLabel('carrier_lookup'), 'Carrier lookup')
+  assert.equal(getStageLabel('parallel_dispatch'), 'Parallel worker dispatch')
+  assert.equal(getStageLabel('support_policy_worker'), 'Support policy worker')
 })

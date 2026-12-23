@@ -1,5 +1,5 @@
 """Validated response contracts shared across UI, services and tests."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -23,9 +23,33 @@ class ShipmentEvidence(BaseModel):
         return self
 
 
+class PolicyEvidence(BaseModel):
+    status: Literal["resolved", "needs_review", "timeout_error"]
+    topic: Literal["shipment_delay"]
+    guidance: list[Annotated[str, Field(min_length=1, max_length=240)]] = Field(
+        default_factory=list, max_length=5,
+    )
+    escalation_after_days: int | None = Field(default=None, ge=1, le=30)
+    source: Literal["synthetic_support_policy"] | None = None
+    review_required: bool = True
+    reason_code: str | None = None
+
+    @model_validator(mode="after")
+    def validate_consistency(self) -> "PolicyEvidence":
+        if self.status == "resolved":
+            if not self.guidance or not self.source or self.review_required:
+                raise ValueError("Resolved policies need guidance, a source and no review flag")
+        elif self.guidance or self.source is not None or not self.review_required:
+            raise ValueError("Unresolved policies must not expose unverified guidance")
+        return self
+
+
 class ShipmentAnswer(BaseModel):
     status: Literal["draft_ready", "needs_review", "timeout_error", "model_unavailable"]
     answer: str
     evidence: ShipmentEvidence
+    policy_evidence: PolicyEvidence
+    review_required: bool = False
+    worker_durations_ms: dict[str, int] = Field(default_factory=dict)
     model_route: str | None = None
     is_ai_draft: bool = False
