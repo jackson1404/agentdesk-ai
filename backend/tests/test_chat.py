@@ -49,11 +49,12 @@ def test_chat_shipment_uses_real_existing_tools_and_mock_draft():
     assert data["request_id"]
 
 
-def test_missing_order_id_asks_a_question_without_calling_business_tools():
+def test_missing_order_id_discovers_candidates_without_guessing():
     data = send("Where is my package?").json()
     assert data["status"] == "needs_clarification"
-    assert data["intent"] == "shipment_investigation"
-    assert not any(s["stage"] == "order_lookup" for s in data["trace"])
+    assert data["intent"] == "orchestration"
+    assert data["pending_selections"]
+    assert any(r["status"] == "blocked" for r in data["task_results"])
 
 
 def test_context_order_id_enables_a_follow_up():
@@ -63,10 +64,11 @@ def test_context_order_id_enables_a_follow_up():
     assert data["evidence"]["tool_trace"] == ["order_lookup", "warehouse_lookup"]
 
 
-def test_two_order_ids_require_clarification():
+def test_two_order_ids_investigated_by_orchestrator():
     data = send("Why are ORD-1001 and ORD-1002 delayed?").json()
-    assert data["status"] == "needs_clarification"
-    assert data["evidence"] is None
+    assert data["status"] == "draft_ready"
+    assert data["intent"] == "orchestration"
+    assert {e["order_id"] for r in data["task_results"] for e in r["shipment_evidence"]} == {"ORD-1001", "ORD-1002"}
 
 
 @pytest.mark.parametrize("message,intent,expected_status", [

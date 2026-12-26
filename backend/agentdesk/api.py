@@ -22,7 +22,7 @@ load_dotenv()
 app = FastAPI(
     title="AgentDesk AI API",
     description="Synthetic customer-support investigation and ticket workflow demo",
-    version="0.4.1",
+    version="0.5.0",
 )
 allowed_origins = [
     origin.strip()
@@ -74,5 +74,5 @@ def investigate(request: InvestigationRequest) -> ShipmentAnswer:
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(request: ChatRequest) -> ChatResponse:
-    """Unified chat: classify intent, validate routing and return a trace."""
+    """Unified chat: route simple or orchestrated requests and return a trace."""
     return answer_chat(request, tools=tools, router=ModelRouter())
