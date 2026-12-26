@@ -1,4 +1,5 @@
 export const CHAT_STATUS = {
+  partial_result: { label: "Partial results", tone: "warning" },
   draft_ready: { label: 'Response ready', tone: 'success' },
   needs_clarification: { label: 'Clarification needed', tone: 'warning' },
   needs_review: { label: 'Review required', tone: 'warning' },
@@ -17,6 +18,11 @@ export function getChatStatusInfo(status) {
 
 export function getStageLabel(stage) {
   const names = {
+    orchestration_plan: 'Dynamic task planning',
+    orchestration_worker: 'Orchestrator worker',
+    orchestration_resume: 'Resume pending branches',
+    orchestration_aggregation: 'Orchestrator aggregation',
+    response_synthesis: 'Grounded response synthesis',
     request_validation: 'Request validation',
     intent_classification: 'Intent classification',
     entity_validation: 'Entity validation',

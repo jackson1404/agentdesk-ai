@@ -89,7 +89,7 @@ def prepare_ticket(message: str, context_order_id: str | None,
         return TicketOutcome("needs_clarification", str(exc), extraction_provider=extract_route, trace=trace)
 
     if search is None:
-        return _finish(message, extraction, None, None, router, store, trace, extract_route)
+        return finish_ticket_draft(message, extraction, None, None, router, store, trace, extract_route)
     reason = None
     try:
         candidates = discover(tools, search, reference_date)
@@ -105,7 +105,7 @@ def prepare_ticket(message: str, context_order_id: str | None,
 
     # Preserve existing direct explicit-ID behavior when it identifies one item.
     if search.order_id and search.reference is None and len(candidates) == 1:
-        return _finish(message, extraction, search.order_id, candidates[0], router, store, trace, extract_route)
+        return finish_ticket_draft(message, extraction, search.order_id, candidates[0], router, store, trace, extract_route)
     selection = store.save_selection(message, extraction, candidates)
     trace.append(TraceEvent(stage="order_selection", outcome="info", detail="Waiting for explicit item selection"))
     return TicketOutcome("ticket_awaiting_order_selection",
@@ -128,10 +128,10 @@ def select_ticket_order(selection_id: str, item_id: str, tools: SyntheticOrderTo
         trace.append(TraceEvent(stage="order_selection", outcome="error", detail=str(exc)))
         return TicketOutcome("needs_clarification", str(exc), trace=trace)
     trace.append(TraceEvent(stage="order_selection", outcome="success", detail="Customer selected a verified purchased item"))
-    return _finish(message, extraction, candidate.order_id, candidate, router, store, trace)
+    return finish_ticket_draft(message, extraction, candidate.order_id, candidate, router, store, trace)
 
 
-def _finish(message: str, extraction: TicketDraftContext, order_id: str | None,
+def finish_ticket_draft(message: str, extraction: TicketDraftContext, order_id: str | None,
             candidate: OrderCandidate | None, router: ModelRouter, store: TicketStore,
             trace: list[TraceEvent], extract_route: str | None = None) -> TicketOutcome:
     trace.append(TraceEvent(stage="ticket_validation", outcome="success",

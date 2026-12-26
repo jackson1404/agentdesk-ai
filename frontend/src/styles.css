@@ -312,3 +312,6 @@ h1 em { font-style: normal; color: var(--accent-strong); }
 .order-option span { font-size: 0.8rem; }
 .order-option:disabled { opacity: 0.55; cursor: default; }
 .order-option:not(:disabled):hover { outline: 2px solid currentColor; }
+
+/* Preserve separate verified results and clarification prompts in multi-task responses. */
+.message-content > p { white-space: pre-wrap; overflow-wrap: anywhere; }

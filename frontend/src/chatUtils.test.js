@@ -14,3 +14,9 @@ test('trace events keep user-readable names', () => {
   assert.equal(getStageLabel('support_policy_worker'), 'Support policy worker')
   assert.equal(getStageLabel('policy_retrieval'), 'Policy RAG retrieval')
 })
+
+test('partial orchestration results and planning stages are visible', () => {
+  assert.equal(getChatStatusInfo('partial_result').tone, 'warning')
+  assert.equal(getStageLabel('orchestration_plan'), 'Dynamic task planning')
+  assert.equal(getStageLabel('orchestration_resume'), 'Resume pending branches')
+})
