@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from agentdesk.rag.schemas import Category, PolicyChunk, PolicyHit
+from agentdesk.rag.schemas import Category, PolicyChunk, PolicyHit, RetrievalDiagnostics
 from agentdesk.schemas import ShipmentEvidence
 from agentdesk.tickets.schemas import OrderCandidate, PurchaseReference, TicketPreview
 
@@ -33,6 +33,7 @@ class ShipmentTask(TaskBase):
 class PolicyTask(TaskBase):
     kind: Literal["policy"]
     category: Category
+    scope: Literal["auto", "general", "specific"] = "auto"
 
 
 class SupportTask(TaskBase):
@@ -82,6 +83,7 @@ class TaskResult(BaseModel):
     duration_ms: int = 0
     providers: dict[str, str] = Field(default_factory=dict)
     retrieval_mode: Literal["json", "rag"] | None = None
+    retrieval_diagnostics: RetrievalDiagnostics | None = None
 
 
 class PendingSelection(BaseModel):

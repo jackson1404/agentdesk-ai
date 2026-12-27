@@ -1,0 +1,246 @@
+[
+  {
+    "category": "return",
+    "question": "How many days after delivery can I return an item?",
+    "sections": [
+      2
+    ]
+  },
+  {
+    "category": "return",
+    "question": "Can I return goods without their original accessories?",
+    "sections": [
+      2
+    ]
+  },
+  {
+    "category": "return",
+    "question": "What if my delivery was damaged?",
+    "sections": [
+      3
+    ]
+  },
+  {
+    "category": "return",
+    "question": "Do I need approval before sending goods back?",
+    "sections": [
+      4
+    ]
+  },
+  {
+    "category": "return",
+    "question": "Who determines the amount I receive back?",
+    "sections": [
+      5
+    ]
+  },
+  {
+    "category": "return",
+    "question": "When are repayments assessed?",
+    "sections": [
+      5
+    ]
+  },
+  {
+    "category": "return",
+    "question": "The delivery date is disputed; what happens?",
+    "sections": [
+      6
+    ]
+  },
+  {
+    "category": "return",
+    "question": "Do I need to identify which purchase I want to return?",
+    "sections": [
+      1
+    ]
+  },
+  {
+    "category": "return",
+    "question": "Can I transfer a refund to a cryptocurrency wallet?",
+    "sections": []
+  },
+  {
+    "category": "shipment",
+    "question": "How do you know where an order is?",
+    "sections": [
+      1
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "What should I do if my parcel is temporarily late?",
+    "sections": [
+      2
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "After how long can I request a delay review?",
+    "sections": [
+      3
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "My tracking says delivered but I cannot find it.",
+    "sections": [
+      4
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "Why might items from one purchase arrive separately?",
+    "sections": [
+      5
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "Who handles inconsistent carrier records?",
+    "sections": [
+      6
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "Is the escalation period counted from purchase?",
+    "sections": [
+      3
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "Can you guarantee an arrival date during bad weather?",
+    "sections": [
+      2
+    ]
+  },
+  {
+    "category": "shipment",
+    "question": "What is the exact GPS location of the carrier truck?",
+    "sections": []
+  },
+  {
+    "category": "order",
+    "question": "Can I identify my purchase without its reference number?",
+    "sections": [
+      1
+    ]
+  },
+  {
+    "category": "order",
+    "question": "What is the difference between shipped and delivered?",
+    "sections": [
+      2
+    ]
+  },
+  {
+    "category": "order",
+    "question": "Can I stop an order that is already fulfilled?",
+    "sections": [
+      3
+    ]
+  },
+  {
+    "category": "order",
+    "question": "Can I change the shipping address before dispatch?",
+    "sections": [
+      4
+    ]
+  },
+  {
+    "category": "order",
+    "question": "An item was missing from my parcel; what should support check?",
+    "sections": [
+      5
+    ]
+  },
+  {
+    "category": "order",
+    "question": "Can a general account complaint be recorded without a purchase?",
+    "sections": [
+      6
+    ]
+  },
+  {
+    "category": "order",
+    "question": "What happens if several products match my description?",
+    "sections": [
+      1
+    ]
+  },
+  {
+    "category": "order",
+    "question": "Can this assistant cancel the transaction?",
+    "sections": [
+      3
+    ]
+  },
+  {
+    "category": "order",
+    "question": "What is the company's annual sales revenue?",
+    "sections": []
+  },
+  {
+    "category": "product",
+    "question": "How does support distinguish product defects from questions?",
+    "sections": [
+      1
+    ]
+  },
+  {
+    "category": "product",
+    "question": "What if approved device instructions are unavailable?",
+    "sections": [
+      2
+    ]
+  },
+  {
+    "category": "product",
+    "question": "Does accidental damage affect warranty coverage?",
+    "sections": [
+      3
+    ]
+  },
+  {
+    "category": "product",
+    "question": "Can support promise a replacement immediately?",
+    "sections": [
+      4
+    ]
+  },
+  {
+    "category": "product",
+    "question": "What should I do if my device is smoking?",
+    "sections": [
+      5
+    ]
+  },
+  {
+    "category": "product",
+    "question": "Which team performs technical assessment?",
+    "sections": [
+      6
+    ]
+  },
+  {
+    "category": "product",
+    "question": "Can you guarantee a warranty coverage period?",
+    "sections": [
+      3
+    ]
+  },
+  {
+    "category": "product",
+    "question": "What details should I give when reporting a defective device?",
+    "sections": [
+      4
+    ]
+  },
+  {
+    "category": "product",
+    "question": "What is the password to the manufacturer's factory network?",
+    "sections": []
+  }
+]

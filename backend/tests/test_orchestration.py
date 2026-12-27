@@ -176,7 +176,7 @@ def test_invalid_hosted_plan_never_dispatches_workers(tmp_path):
 
 def test_rag_failure_has_no_silent_json_fallback(monkeypatch):
     monkeypatch.setenv("POLICY_MODE", "rag")
-    monkeypatch.setattr("agentdesk.orchestration.workers.JinaEmbedder", Mock(side_effect=RuntimeError("offline")))
+    monkeypatch.delenv("RAG_DATABASE_URL", raising=False)
     response = send("Where is my mouse? What is your refund policy?")
     assert response["status"] == "partial_result"
     policy = next(r for r in response["task_results"] if r["kind"] == "policy")

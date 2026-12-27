@@ -30,6 +30,8 @@ flowchart TD
 
 The embedding adapter uses `jina-embeddings-v3`, 1024 dimensions and separate query/passage task types. Both ingestion and querying use the same model. The database stores section contents, heading, filename, policy ID, version, category, model, vector and active status. Stable content-derived IDs and a transaction prevent duplicates and preserve the prior active corpus if ingestion fails. Changed/removed sections become inactive on a successful complete-corpus ingestion. The database is a dedicated demo policy store; do not point ingestion at a shared application database.
 
+> Runtime retrieval has been upgraded in [M4.1](milestone-4-1-hybrid-rag.md). The following describes the original vector-only baseline.
+
 At runtime only active shipment sections from the configured model are eligible. The worker retrieves up to three candidates using cosine similarity, filters below `RAG_MIN_SIMILARITY` (initial experimental value 0.45), and passes exact approved passages to the existing response writer. The similarity score is not a calibrated probability. Tune the threshold with real retrieval examples; do not assume it guarantees factual correctness. The model is instructed to keep eligibility conditional and cite only verified information. Response quality evaluation is deferred.
 
 ## Run locally

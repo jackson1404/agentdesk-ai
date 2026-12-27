@@ -161,3 +161,8 @@ def test_pgvector_ingestion_similarity_and_version_replacement():
     revised = [c.model_copy(update={"id": c.id + "-v2", "version": "2.0"}) for c in chunks]
     repo.replace_corpus(revised, vectors)
     assert all(h.version == "2.0" for h in repo.search(vector(), "shipment"))
+    active = repo.active_chunks("shipment")
+    scored = repo.scored_snapshot(vector(), "shipment")
+    assert len(active) == len(scored) == 6
+    assert {c.id for c in active} == {c.id for c in scored}
+    assert all(c.version == "2.0" and c.similarity == pytest.approx(1) for c in scored)

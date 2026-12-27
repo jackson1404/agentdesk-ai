@@ -11,7 +11,7 @@ from agentdesk.services.shipment import investigate_shipment
 from agentdesk.rag.retriever import configured_retrieval, rag_unavailable
 from agentdesk.tools.synthetic import SyntheticOrderTools
 
-DEFAULT_WORKER_TIMEOUT_SECONDS = 5.0
+DEFAULT_WORKER_TIMEOUT_SECONDS = 12.0
 PARALLEL_GROUP = "shipment_assistance"
 
 
