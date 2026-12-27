@@ -21,3 +21,41 @@ class PolicyChunk(BaseModel):
 
 class PolicyHit(PolicyChunk):
     similarity: float = Field(ge=-1, le=1, allow_inf_nan=False)
+
+
+class CandidateDiagnostic(BaseModel):
+    """Rank/score metadata only; unselected passages are not passed to the LLM."""
+    chunk_id: str
+    title: str
+    policy_id: str
+    vector_score: float | None = None
+    vector_rank: int | None = None
+    bm25_score: float | None = None
+    bm25_rank: int | None = None
+    rrf_score: float | None = None
+    rrf_rank: int | None = None
+    rerank_score: float | None = None
+    rerank_rank: int | None = None
+    selected: bool = False
+    rejection: str | None = None
+
+
+class RetrievalDiagnostics(BaseModel):
+    category: Category
+    strategy: Literal["category", "exact", "vector", "hybrid", "lexical_degraded"]
+    corpus_count: int = 0
+    candidates: list[CandidateDiagnostic] = Field(default_factory=list)
+    selected_ids: list[str] = Field(default_factory=list)
+    reason_code: str | None = None
+    embedding_model: str | None = None
+    reranker_model: str | None = None
+    vector_threshold: float | None = None
+    rerank_threshold: float | None = None
+    durations_ms: dict[str, int] = Field(default_factory=dict)
+    degraded: bool = False
+
+
+class RetrievalResult(BaseModel):
+    sections: list[PolicyChunk | PolicyHit] = Field(default_factory=list)
+    diagnostics: RetrievalDiagnostics
+    timed_out: bool = False

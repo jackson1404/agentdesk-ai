@@ -4,6 +4,36 @@ function Stat({ label, value }) {
   return <div className="inspector-stat"><span>{label}</span><strong>{value ?? '—'}</strong></div>
 }
 
+function RetrievalDetails({ diagnostics }) {
+  if (!diagnostics) return null
+  const score = (value) => typeof value === 'number' ? value.toFixed(3) : '—'
+  const ranking = (rank, value) => rank == null ? '—' : `#${rank} · ${score(value)}`
+  return (
+    <div className="inspector-evidence">
+      <h3>Policy retrieval</h3>
+      <Stat label="Strategy" value={diagnostics.strategy.replaceAll('_', ' ')} />
+      <Stat label="Active category chunks" value={diagnostics.corpus_count} />
+      <Stat label="Selected evidence" value={diagnostics.selected_ids.length} />
+      <Stat label="Reranker" value={diagnostics.reranker_model || 'Not called'} />
+      <Stat label="Rerank cutoff" value={diagnostics.rerank_threshold} />
+      {diagnostics.degraded && <p className="inspector-warning">Explicit lexical fallback: embedding unavailable.</p>}
+      {diagnostics.reason_code && <Stat label="Retrieval reason" value={diagnostics.reason_code} />}
+      {Object.entries(diagnostics.durations_ms || {}).map(([stage, ms]) =>
+        <Stat key={stage} label={stage.replaceAll('_', ' ')} value={`${ms} ms`} />)}
+      {(diagnostics.candidates || []).map(candidate => (
+        <details className="json-details" key={candidate.chunk_id}>
+          <summary>{candidate.selected ? 'Selected' : 'Excluded'} · {candidate.title}</summary>
+          <Stat label="Vector" value={ranking(candidate.vector_rank, candidate.vector_score)} />
+          <Stat label="BM25" value={ranking(candidate.bm25_rank, candidate.bm25_score)} />
+          <Stat label="RRF" value={ranking(candidate.rrf_rank, candidate.rrf_score)} />
+          <Stat label="Rerank" value={ranking(candidate.rerank_rank, candidate.rerank_score)} />
+          {candidate.rejection && <Stat label="Reason" value={candidate.rejection} />}
+        </details>
+      ))}
+    </div>
+  )
+}
+
 export function RunInspector({ run, onClose }) {
   const status = run ? getChatStatusInfo(run.status) : null
   return (
@@ -65,6 +95,7 @@ export function RunInspector({ run, onClose }) {
                   <p>{task.summary}</p>
                   {task.retrieval_mode && <p>Retrieval: {task.retrieval_mode}</p>}
                   {Object.entries(task.providers || {}).map(([key, value]) => <p key={key}>{key}: {value}</p>)}
+                  <RetrievalDetails diagnostics={task.retrieval_diagnostics} />
                   {task.policy_sections?.map(section => <p key={section.id}>{section.filename} · v{section.version}</p>)}
                 </details>
               ))}
@@ -112,7 +143,7 @@ export function RunInspector({ run, onClose }) {
                   <Stat label="Reason code" value={run.policy_evidence.reason_code || 'None'} />
                   {(run.policy_evidence.retrieved_chunks || []).map(chunk => (
                     <details className="json-details" key={chunk.id}>
-                      <summary>{chunk.policy_id} · {chunk.title} · {chunk.similarity.toFixed(3)}</summary>
+                      <summary>{chunk.policy_id} · {chunk.title} {typeof chunk.similarity === "number" ? ` · ${chunk.similarity.toFixed(3)}` : ""}</summary>
                       <p>{chunk.filename} · v{chunk.version}</p>
                       <p>{chunk.content}</p>
                     </details>
@@ -121,6 +152,7 @@ export function RunInspector({ run, onClose }) {
               ) : (
                 <Stat label="Waiting period" value={run.policy_evidence.escalation_after_days ? `${run.policy_evidence.escalation_after_days} days` : 'Not verified'} />
               )}
+              <RetrievalDetails diagnostics={run.policy_evidence.retrieval_diagnostics} />
               <Stat label="Guidance items" value={run.policy_evidence.guidance?.length || 0} />
             </div>
           )}

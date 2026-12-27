@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
-from agentdesk.rag.schemas import PolicyHit
+from agentdesk.rag.schemas import PolicyHit, PolicyChunk, RetrievalDiagnostics
 
 
 class ShipmentEvidence(BaseModel):
@@ -34,9 +34,10 @@ class PolicyEvidence(BaseModel):
     source: Literal["synthetic_support_policy", "pgvector"] | None = None
     retrieval_mode: Literal["json", "rag"] = "json"
     embedding_model: str | None = None
-    retrieved_chunks: list[PolicyHit] = Field(default_factory=list, max_length=5)
+    retrieved_chunks: list[PolicyHit | PolicyChunk] = Field(default_factory=list, max_length=5)
     review_required: bool = True
     reason_code: str | None = None
+    retrieval_diagnostics: RetrievalDiagnostics | None = None
 
     @model_validator(mode="after")
     def validate_consistency(self) -> "PolicyEvidence":
@@ -44,7 +45,7 @@ class PolicyEvidence(BaseModel):
             if not self.guidance or not self.source or self.review_required:
                 raise ValueError("Resolved policies need guidance, a source and no review flag")
             if self.retrieval_mode == "rag" and (
-                self.source != "pgvector" or not self.embedding_model or not self.retrieved_chunks
+                self.source != "pgvector" or (not self.embedding_model and not (self.retrieval_diagnostics and self.retrieval_diagnostics.degraded)) or not self.retrieved_chunks
                 or self.guidance != [chunk.content for chunk in self.retrieved_chunks]
             ):
                 raise ValueError("RAG guidance must be backed by its retrieved policy chunks")

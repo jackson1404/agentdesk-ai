@@ -1,11 +1,10 @@
 """Retrieve approved shipment policy passages, with no generation or business writes."""
 import math
-import os
 import re
 
-import psycopg
 
-from agentdesk.rag.embeddings import Embedder, EmbeddingError, JinaEmbedder, MODEL
+from agentdesk.rag.embeddings import Embedder, EmbeddingError, MODEL
+from agentdesk.rag.hybrid import configured_policy
 from agentdesk.rag.repository import PolicyRepository
 from agentdesk.schemas import PolicyEvidence
 from agentdesk.rag.schemas import Category, PolicyHit
@@ -47,12 +46,14 @@ def rag_unavailable(reason_code: str, timed_out: bool = False) -> PolicyEvidence
 
 
 def configured_retrieval(question: str) -> PolicyEvidence:
-    try:
-        return retrieve_shipment_policy(
-            question, JinaEmbedder(), PolicyRepository(),
-            float(os.getenv("RAG_MIN_SIMILARITY", "0.45")),
-        )
-    except (TimeoutError, psycopg.errors.QueryCanceled, psycopg.errors.ConnectionTimeout):
-        return rag_unavailable("policy_rag_timeout", timed_out=True)
-    except (EmbeddingError, psycopg.Error, ValueError):
-        return rag_unavailable("policy_rag_unavailable")
+    result = configured_policy(question, "shipment", force_search=True)
+    diag = result.diagnostics
+    if not result.sections:
+        code = ("policy_rag_timeout" if result.timed_out else
+                "policy_no_relevant_chunks" if diag.reason_code in {"no_relevant_evidence", "corpus_empty"}
+                else "policy_rag_unavailable")
+        return rag_unavailable(code, result.timed_out).model_copy(update={"retrieval_diagnostics": diag})
+    return PolicyEvidence(status="resolved", topic="shipment_delay", source="pgvector",
+                          retrieval_mode="rag", embedding_model=diag.embedding_model,
+                          retrieved_chunks=result.sections, guidance=[c.content for c in result.sections],
+                          review_required=False, retrieval_diagnostics=diag)

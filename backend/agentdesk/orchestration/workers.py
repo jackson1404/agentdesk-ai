@@ -3,10 +3,8 @@ import os
 from datetime import date
 
 from agentdesk.orchestration.schemas import LookupTask, ShipmentTask, PolicyTask, SupportTask, TaskResult
-from agentdesk.rag.embeddings import JinaEmbedder, MODEL
 from agentdesk.rag.ingestion import load_chunks
-from agentdesk.rag.repository import PolicyRepository
-from agentdesk.rag.retriever import retrieve_policy_sections
+from agentdesk.rag.hybrid import configured_policy
 from agentdesk.services.shipment import investigate_shipment
 from agentdesk.chat.intent import explicit_order_ids
 from agentdesk.tickets.discovery import DEMO_CUSTOMER, OrderSearch, discover, literal_evidence
@@ -71,19 +69,27 @@ def shipment(task: ShipmentTask, tools, results, **_):
 
 def policy(task: PolicyTask, **_):
     mode = os.getenv("POLICY_MODE", "json")
+    diagnostics = None
+    providers = {}
     if mode == "json":
         # Explicit offline mode: read the same approved, versioned source corpus as RAG.
         sections = [c for c in load_chunks() if c.category == task.category]
     elif mode == "rag":
-        sections = retrieve_policy_sections(task.evidence, JinaEmbedder(), PolicyRepository(),
-                                           float(os.getenv("RAG_MIN_SIMILARITY", "0.45")), task.category)
+        retrieved = configured_policy(task.evidence, task.category, scope=task.scope)
+        sections, diagnostics = retrieved.sections, retrieved.diagnostics
+        providers = {k: v for k, v in {"embedding": diagnostics.embedding_model,
+                     "reranker": diagnostics.reranker_model}.items() if v}
+        if not sections:
+            return result(task, "timeout" if retrieved.timed_out else "error",
+                          "No verified relevant policy evidence is available.",
+                          retrieval_mode=mode, retrieval_diagnostics=diagnostics, providers=providers)
     else:
         raise ValueError("Unsupported policy mode")
     if not sections:
         return result(task, "error", "No verified relevant policy evidence is available.")
     summary = "\n".join(f"{c.title}: {c.content} [{c.policy_id} v{c.version}]" for c in sections)
     return result(task, "success", summary, policy_sections=sections, retrieval_mode=mode,
-                  providers={"embedding": MODEL} if mode == "rag" else {})
+                  providers=providers, retrieval_diagnostics=diagnostics)
 
 
 def support(task: SupportTask, tools, results, router, store: TicketStore, **_):

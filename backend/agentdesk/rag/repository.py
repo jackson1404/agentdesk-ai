@@ -59,3 +59,37 @@ class PolicyRepository:
                 LIMIT %s
             """, (query, category, MODEL, query, limit))
             return [PolicyHit.model_validate(row) for row in cursor.fetchall()]
+
+    def active_chunks(self, category: Category) -> list[PolicyChunk]:
+        """A bounded snapshot of approved active chunks for lexical/direct retrieval."""
+        with self._connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT id, policy_id, version, category, title, content, filename
+                FROM policy_chunks
+                WHERE is_active AND category = %s AND embedding_model = %s
+                ORDER BY id LIMIT 129
+            """, (category, MODEL))
+            rows = cursor.fetchall()
+        if len(rows) > 128:
+            raise ValueError("Category corpus exceeds demo retrieval limit")
+        return [PolicyChunk.model_validate(row) for row in rows]
+
+    def scored_snapshot(self, vector: list[float], category: Category) -> list[PolicyHit]:
+        """One SQL snapshot for both lexical text and pgvector cosine scores.
+
+        Avoid mixing active corpus versions across separate database queries.
+        The small demo corpus is bounded to 128 chunks per category.
+        """
+        query = vector_parameter(vector)
+        with self._connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT id, policy_id, version, category, title, content, filename,
+                       1 - (embedding <=> %s::vector) AS similarity
+                FROM policy_chunks
+                WHERE is_active AND category = %s AND embedding_model = %s
+                ORDER BY id LIMIT 129
+            """, (query, category, MODEL))
+            rows = cursor.fetchall()
+        if len(rows) > 128:
+            raise ValueError("Category corpus exceeds demo retrieval limit")
+        return [PolicyHit.model_validate(row) for row in rows]

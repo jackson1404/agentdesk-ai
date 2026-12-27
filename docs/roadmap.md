@@ -12,6 +12,7 @@ The existing shipment investigation and Docker services are the completed **tech
 | M3 | Explain a shipment and safe next steps | Parallel shipment evidence + policy workers and deterministic aggregation | Implemented |
 | M3.1 | Retrieve approved shipment guidance from policy documents | Jina embeddings + pgvector + grounded drafting | Implemented (opt-in RAG) |
 | M4 | Multi-order incidents, missing IDs, mixed intents and policy questions | Orchestrator–Workers, dependency scheduling, resumable selection and aggregation | Implemented (synthetic demo) |
+| M4.1 | Reliable broad and specific policy responses; inspect retrieval ranks | Direct category/ID lookup, hybrid BM25 + pgvector, RRF, cross-encoder reranking, benchmark | Implemented (live evaluation pending) |
 | M5 | Evaluate and revise drafts | Evaluator–Optimizer with bounded iterations | Planned |
 | M6 | Investigate complex shipments dynamically | Bounded autonomous tool selection + HITL | Planned |
 | M7 | Production engineering and portfolio evaluation | Persistent history, robust evaluations, observability, budgets | Planned |

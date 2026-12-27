@@ -2,7 +2,7 @@
 
 **React + Vite (JavaScript), Python/FastAPI, Docker Compose, structured intent routing and synthetic business tools.**
 
-> **Milestones 1–4: Routing, Prompt Chaining, Parallelization, Policy RAG and Orchestrator–Workers.** Shipment requests run independent evidence and support-policy workers in parallel. The policy worker supports Jina embeddings and PostgreSQL/pgvector retrieval. Simple support-ticket requests still use sequential extraction, validation, drafting and explicit confirmation. Complex, multi-target, or policy requests use a validated dynamic task plan.
+> **Milestones 1–4.1: Routing, Prompt Chaining, Parallelization, Policy RAG and Orchestrator–Workers.** Shipment requests run independent evidence and support-policy workers in parallel. The policy worker supports category/ID lookup and hybrid Jina embeddings, PostgreSQL/pgvector, BM25, RRF and Jina reranking. Simple support-ticket requests still use sequential extraction, validation, drafting and explicit confirmation. Complex, multi-target, or policy requests use a validated dynamic task plan.
 
 ## Quick start: Docker
 
@@ -75,7 +75,7 @@ The frontend keeps an ephemeral conversation and optional last synthetic order I
 
 Milestone 2.2 separates semantic extraction (live model) from typed validation and deterministic purchase search. See [semantic extraction design and test inputs](docs/milestone-2-2-semantic-extraction.md). Milestone 3 adds bounded parallel shipment and policy workers without giving an LLM business authority; see [parallelization design and tests](docs/milestone-3-parallelization.md). Project-wide engineering guidelines are in [AGENTS.md](AGENTS.md).
 
-Milestone 3.1 adds four versioned synthetic company policy documents, a Jina embedding adapter, a PostgreSQL/pgvector corpus, and an explicit ingestion command. See [Policy RAG setup and verification](docs/milestone-3-1-policy-rag.md). The default `POLICY_MODE=json` keeps offline demos working; use `POLICY_MODE=rag` after configuring Jina and ingesting the policies. Ticket records stay in SQLite. M4 uses the approved markdown policy corpus in explicit JSON/offline mode, and category-filtered pgvector retrieval in RAG mode (no silent fallback). See [Milestone 4 design and verification](docs/milestone-4-orchestration.md).
+Milestone 3.1 adds four versioned synthetic company policy documents, a Jina embedding adapter, a PostgreSQL/pgvector corpus, and an explicit ingestion command. See [Policy RAG setup and verification](docs/milestone-3-1-policy-rag.md). The default `POLICY_MODE=json` keeps offline demos working; use `POLICY_MODE=rag` after configuring Jina and ingesting the policies. Ticket records stay in SQLite. M4 uses the approved markdown policy corpus in explicit JSON/offline mode, and category-filtered hybrid policy retrieval in RAG mode (no silent fallback). M4.1 adds shared policy retrieval strategies, BM25, RRF, Jina reranking, diagnostics and a labeled benchmark. See [M4.1 hybrid RAG](docs/milestone-4-1-hybrid-rag.md). See [Milestone 4 design and verification](docs/milestone-4-orchestration.md).
 
 ## Project structure
 
