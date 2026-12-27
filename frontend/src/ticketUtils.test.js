@@ -38,3 +38,22 @@ test('order selection posts only opaque selection and item IDs with the display 
     globalThis.fetch = original
   }
 })
+
+test('orchestration continuation sends a token and explicit task/item IDs, not a new ticket action', async () => {
+  const { sendChat } = await import('./api.js')
+  const original = globalThis.fetch
+  try {
+    globalThis.fetch = async (_, options) => {
+      const payload = JSON.parse(options.body)
+      assert.equal(payload.orchestration_token, 'run-token')
+      assert.equal(payload.orchestration_task_id, 't1')
+      assert.equal(payload.orchestration_item_id, 'ORD-1003-1')
+      assert.equal(payload.ticket_action, null)
+      assert.equal(payload.order_selection_id, null)
+      return new Response(JSON.stringify({status: 'draft_ready'}), {headers: {'content-type': 'application/json'}})
+    }
+    await sendChat('Select headphones', null, null, null, null, {token: 'run-token', task_id: 't1', item_id: 'ORD-1003-1'})
+  } finally {
+    globalThis.fetch = original
+  }
+})

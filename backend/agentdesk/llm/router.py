@@ -12,6 +12,7 @@ TASK_ROUTES = {
     "focused_worker": "cloudflare",
     "complex_reasoning": "azure",
     "orchestration": "azure",
+    "response_synthesis": "azure",
     "evaluation": "azure",
     "autonomous_tool_selection": "azure",
 }
@@ -33,14 +34,15 @@ class ModelRouter:
             return TASK_ROUTES[task]
         return self.mode
 
-    def generate(self, task: str, system_prompt: str, user_prompt: str) -> tuple[str, str]:
+    def generate(self, task: str, system_prompt: str, user_prompt: str, *, max_output_tokens: int | None = None) -> tuple[str, str]:
         route = self.select_route(task)
         if route not in self.providers:
             constructors = {"mock": MockProvider, "cloudflare": CloudflareProvider, "azure": AzureProvider}
             self.providers[route] = constructors[route]()
         provider = self.providers[route]
         try:
-            return provider.generate(system_prompt, user_prompt), route
+            return (provider.generate(system_prompt, user_prompt, max_output_tokens=max_output_tokens)
+                    if max_output_tokens is not None else provider.generate(system_prompt, user_prompt)), route
         except ProviderError:
             raise
         except Exception as exc:

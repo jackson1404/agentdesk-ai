@@ -102,10 +102,12 @@ def test_existing_synthetic_order_context_can_fill_missing_id():
     assert data["order_id"] == "ORD-1003"
 
 
-def test_two_orders_never_start_drafting():
+def test_two_orders_prepare_separate_drafts_but_never_create_tickets(tmp_path):
     data = draft("Please create a ticket: ORD-1001 and ORD-1002 are delayed.")
-    assert data["status"] == "needs_clarification"
-    assert data["ticket_preview"] is None
+    assert data["status"] == "ticket_awaiting_confirmation"
+    assert {d["order_id"] for d in data["ticket_previews"]} == {"ORD-1001", "ORD-1002"}
+    with sqlite3.connect(tmp_path / "tickets.sqlite3") as db:
+        assert db.execute("SELECT count(*) FROM tickets").fetchone()[0] == 0
 
 
 def test_unverified_model_supplied_order_id_is_rejected(tmp_path):

@@ -8,11 +8,12 @@ import psycopg
 from agentdesk.rag.embeddings import Embedder, EmbeddingError, JinaEmbedder, MODEL
 from agentdesk.rag.repository import PolicyRepository
 from agentdesk.schemas import PolicyEvidence
+from agentdesk.rag.schemas import Category, PolicyHit
 
 
-def retrieve_shipment_policy(
-    question: str, embedder: Embedder, repository: PolicyRepository, min_similarity: float,
-) -> PolicyEvidence:
+def retrieve_policy_sections(
+    question: str, embedder: Embedder, repository: PolicyRepository, min_similarity: float, category: Category,
+) -> list[PolicyHit]:
     if not math.isfinite(min_similarity) or not 0 < min_similarity <= 1:
         raise ValueError("RAG minimum similarity must be in (0, 1]")
     # Identifiers are not needed for policy search. The shipment worker resolves orders.
@@ -20,9 +21,14 @@ def retrieve_shipment_policy(
     vectors = embedder.embed([query], "retrieval.query")
     if len(vectors) != 1:
         raise EmbeddingError("Expected one query embedding")
-    candidates = repository.search(vectors[0], "shipment", limit=3)
-    hits = [hit for hit in candidates
-            if hit.category == "shipment" and hit.similarity >= min_similarity]
+    candidates = repository.search(vectors[0], category, limit=3)
+    return [hit for hit in candidates if hit.category == category and hit.similarity >= min_similarity]
+
+
+def retrieve_shipment_policy(
+    question: str, embedder: Embedder, repository: PolicyRepository, min_similarity: float,
+) -> PolicyEvidence:
+    hits = retrieve_policy_sections(question, embedder, repository, min_similarity, "shipment")
     if not hits:
         return rag_unavailable("policy_no_relevant_chunks")
     return PolicyEvidence(

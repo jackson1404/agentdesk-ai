@@ -27,6 +27,7 @@ export function RunInspector({ run, onClose }) {
           </div>
           <div className="inspector-stats">
             <Stat label="Intent classifier" value={run.classification_provider} />
+            <Stat label="Orchestrator" value={run.orchestration_provider || "Not called"} />
             <Stat label="Draft model" value={run.draft_provider || 'Not called'} />
             <Stat label="Ticket extraction" value={run.extraction_provider || 'Not called'} />
             <Stat label="Order" value={run.order_id} />
@@ -46,7 +47,8 @@ export function RunInspector({ run, onClose }) {
                   {event.provider && <small>Provider: {event.provider}</small>}
                   {event.worker && (
                     <small className="parallel-worker-meta">
-                      Parallel worker: {event.worker.replaceAll('_', ' ')}
+                      {event.task_id ? `Task ${event.task_id}: ` : "Parallel worker: "}{event.worker.replaceAll('_', ' ')}
+                      {event.dependencies?.length ? ` · depends on ${event.dependencies.join(", ")}` : ""}
                       {event.duration_ms != null ? ` · ${event.duration_ms} ms` : ''}
                     </small>
                   )}
@@ -54,6 +56,20 @@ export function RunInspector({ run, onClose }) {
               </li>
             ))}
           </ol>
+          {run.task_results?.length > 0 && (
+            <div className="inspector-evidence">
+              <h3>Dynamic task plan</h3>
+              {run.task_results.map(task => (
+                <details className="json-details" key={task.task_id}>
+                  <summary>{task.task_id} · {task.kind} · {task.status}</summary>
+                  <p>{task.summary}</p>
+                  {task.retrieval_mode && <p>Retrieval: {task.retrieval_mode}</p>}
+                  {Object.entries(task.providers || {}).map(([key, value]) => <p key={key}>{key}: {value}</p>)}
+                  {task.policy_sections?.map(section => <p key={section.id}>{section.filename} · v{section.version}</p>)}
+                </details>
+              ))}
+            </div>
+          )}
           {run.order_selection && (
             <div className="inspector-evidence">
               <h3>Order discovery</h3>

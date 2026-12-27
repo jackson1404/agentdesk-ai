@@ -7,9 +7,12 @@ from agentdesk.chat.intent import (
 from agentdesk.chat.schemas import ChatRequest, ChatResponse, TraceEvent
 from agentdesk.llm.providers import ProviderError
 from agentdesk.llm.router import ModelRouter
+from agentdesk.orchestration.planner import mock_needs_orchestration
+from agentdesk.orchestration.service import answer_orchestration
 from agentdesk.services.parallel import PARALLEL_GROUP
 from agentdesk.services.support import answer_shipment
 from agentdesk.tools.synthetic import SyntheticOrderTools
+from agentdesk.tickets.discovery import DEMO_CUSTOMER
 from agentdesk.tickets.service import prepare_ticket, select_ticket_order
 from agentdesk.tickets.store import DraftUnavailable, TicketStore, default_ticket_store
 
@@ -32,6 +35,14 @@ def answer_chat(
             intent=intent, trace=list(trace), **kwargs,
         )
 
+
+    continuation = (request.orchestration_token, request.orchestration_task_id, request.orchestration_item_id)
+    if any(continuation):
+        if (not request.orchestration_token or bool(request.orchestration_task_id) != bool(request.orchestration_item_id)
+                or request.ticket_action or request.order_selection_id or request.selected_item_id):
+            return reply("needs_clarification", "Choose a valid orchestration purchase first.")
+        return answer_orchestration(request, tools, router, ticket_store or default_ticket_store(),
+                                    trace, request_id=request_id)
 
     if request.order_selection_id or request.selected_item_id:
         if request.ticket_action or not request.order_selection_id or not request.selected_item_id:
@@ -106,6 +117,25 @@ def answer_chat(
         detail=f"Intent: {classification.intent}; confidence: {classification.confidence:.2f}",
     ))
 
+    explicit_ids = explicit_order_ids(request.message)
+    if classification.order_id and classification.order_id.upper() not in (
+        explicit_ids or ([request.context_order_id.upper()] if request.context_order_id else [])
+    ):
+        trace.append(TraceEvent(stage="entity_validation", outcome="error", detail="Classifier supplied an unverified order ID"))
+        return reply("needs_clarification", "Please clarify which order you mean.",
+                     intent=classification.intent, classification_provider=classifier_provider)
+    if classification.confidence >= MIN_CONFIDENCE or classifier_provider == "mock":
+        complex_request = classification.intent == "orchestration" or (
+            classifier_provider == "mock" and mock_needs_orchestration(
+                request.message, tools, classification.intent, request.context_order_id)
+        ) or len(explicit_ids) > 1 or (
+            classification.intent == "shipment_investigation" and not explicit_ids and not request.context_order_id
+        )
+        if complex_request:
+            trace.append(TraceEvent(stage="workflow_dispatch", outcome="success", detail="Orchestrator–Workers selected"))
+            return answer_orchestration(request, tools, router, ticket_store or default_ticket_store(),
+                                        trace, classifier_provider, request_id)
+
     if classification.intent == "unknown" or classification.confidence < MIN_CONFIDENCE:
         trace.append(TraceEvent(
             stage="workflow_dispatch", outcome="skipped",
@@ -161,28 +191,6 @@ def answer_chat(
 
     # Shipment investigation remains an independent dispatch target.
     identifiers = explicit_order_ids(request.message)
-    if len(identifiers) > 1:
-        trace.append(TraceEvent(
-            stage="workflow_dispatch", outcome="skipped", detail="Multiple order IDs provided"
-        ))
-        return reply(
-            "needs_clarification",
-            "I found multiple order IDs. Please ask about one order at a time.",
-            intent="shipment_investigation", classification_provider=classifier_provider,
-        )
-
-    if classification.order_id and classification.order_id.upper() not in (
-        identifiers or ([request.context_order_id.upper()] if request.context_order_id else [])
-    ):
-        trace.append(TraceEvent(
-            stage="entity_validation", outcome="error", detail="Classifier supplied an unverified order ID"
-        ))
-        return reply(
-            "needs_clarification",
-            "Please include the order ID you want me to investigate, for example ORD-1001.",
-            intent="shipment_investigation", classification_provider=classifier_provider,
-        )
-
     order_id = identifiers[0] if identifiers else request.context_order_id
     if not order_id:
         trace.append(TraceEvent(
@@ -192,6 +200,11 @@ def answer_chat(
             "needs_clarification", "Which order should I investigate? Please provide an ID such as ORD-1001.",
             intent="shipment_investigation", classification_provider=classifier_provider,
         )
+
+    record = tools.orders.get(order_id)
+    if record and record.get("customer_id") != DEMO_CUSTOMER:
+        return reply("needs_clarification", "No matching demo purchase was found.",
+                     intent="shipment_investigation", classification_provider=classifier_provider)
 
     trace.append(TraceEvent(
         stage="workflow_dispatch", outcome="success",

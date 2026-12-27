@@ -12,13 +12,13 @@ class ProviderError(RuntimeError):
 
 
 class LLMProvider(Protocol):
-    def generate(self, system_prompt: str, user_prompt: str) -> str: ...
+    def generate(self, system_prompt: str, user_prompt: str, *, max_output_tokens: int | None = None) -> str: ...
 
 
 class MockProvider:
     """Deterministic response using synthetic verified evidence; no inference cost."""
 
-    def generate(self, system_prompt: str, user_prompt: str) -> str:
+    def generate(self, system_prompt: str, user_prompt: str, *, max_output_tokens: int | None = None) -> str:
         del system_prompt
         try:
             payload = json.loads(user_prompt)
@@ -46,7 +46,7 @@ class CloudflareProvider:
         if not self.account_id or not self.token:
             raise ProviderError("Cloudflare is not configured")
 
-    def generate(self, system_prompt: str, user_prompt: str) -> str:
+    def generate(self, system_prompt: str, user_prompt: str, *, max_output_tokens: int | None = None) -> str:
         import httpx
         url = ("https://api.cloudflare.com/client/v4/accounts/"
                f"{self.account_id}/ai/run/{self.model}")
@@ -59,7 +59,7 @@ class CloudflareProvider:
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
                     ],
-                    "max_tokens": 280,
+                    "max_tokens": max_output_tokens or 280,
                 },
                 timeout=30,
             )
@@ -95,7 +95,7 @@ class AzureProvider:
 
         self.base_url += "/"
 
-    def generate(self, system_prompt: str, user_prompt: str) -> str:
+    def generate(self, system_prompt: str, user_prompt: str, *, max_output_tokens: int | None = None) -> str:
         from openai import OpenAI, OpenAIError
 
         try:
@@ -109,7 +109,7 @@ class AzureProvider:
                 model=self.model,
                 instructions=system_prompt,
                 input=user_prompt,
-                max_output_tokens=400,
+                max_output_tokens=max_output_tokens or 400,
             )
         except OpenAIError as exc:
             # Avoid surfacing provider error bodies and potential sensitive text.
